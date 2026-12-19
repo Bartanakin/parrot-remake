@@ -1,0 +1,65 @@
+import { applyOps, emptyStore } from "./store.ts";
+import { DRIVE_FILE_NAME, type Op, type Store } from "./types.ts";
+
+/** Google Drive REST calls against the hidden app-data folder (scope drive.appdata). */
+
+export class DriveAuthError extends Error {}
+
+async function call(token: string, url: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) throw new DriveAuthError("Google sign-in expired");
+  if (!res.ok) throw new Error(`Google Drive ${res.status}: ${await res.text()}`);
+  return res;
+}
+
+async function findFileId(token: string): Promise<string | undefined> {
+  const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}'`);
+  const res = await call(
+    token,
+    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)&orderBy=createdTime`,
+  );
+  const body = (await res.json()) as { files: { id: string }[] };
+  return body.files[0]?.id;
+}
+
+export async function downloadStore(token: string): Promise<{ store: Store; fileId?: string }> {
+  const fileId = await findFileId(token);
+  if (!fileId) return { store: emptyStore() };
+  const res = await call(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+  return { store: (await res.json()) as Store, fileId };
+}
+
+async function uploadStore(token: string, store: Store, fileId?: string): Promise<string> {
+  const body = JSON.stringify(store);
+  if (fileId) {
+    await call(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+    return fileId;
+  }
+  const boundary = "parrot" + Math.random().toString(36).slice(2);
+  const meta = JSON.stringify({ name: DRIVE_FILE_NAME, parents: ["appDataFolder"] });
+  const multipart =
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
+    `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+  const res = await call(token, "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+    method: "POST",
+    headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+    body: multipart,
+  });
+  return ((await res.json()) as { id: string }).id;
+}
+
+/** Fetch the latest copy, replay pending operations on it, save it back. Returns the new store. */
+export async function syncOps(token: string, ops: Op[]): Promise<Store> {
+  const { store, fileId } = await downloadStore(token);
+  if (ops.length === 0) return store;
+  applyOps(store, ops);
+  await uploadStore(token, store, fileId);
+  return store;
+}

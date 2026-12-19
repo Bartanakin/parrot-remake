@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+
+# Secrets and local settings: never commit
+client-secret*
+*.secret
+.claude/settings.local.json

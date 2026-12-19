@@ -1,0 +1,26 @@
+{
+  "name": "parrot",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && npm run build:app && npm run build:ext",
+    "build:app": "vite build",
+    "build:ext": "node scripts/build-extension.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:cambridge": "node scripts/check-cambridge.mjs file:./src/shared/cambridge.ts",
+    "test": "node --experimental-strip-types --test src/shared/*.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/firefox-webext-browser": "^143.0.1",
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

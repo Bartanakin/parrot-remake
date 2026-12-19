@@ -1,0 +1,88 @@
+/** A saved word is one meaning (sense) of a Cambridge entry, like Cambridge's own word lists. */
+export interface Pronunciation {
+  ipa?: string;
+  /** Absolute URL of the Cambridge mp3 recording. */
+  audio?: string;
+}
+
+export interface AiContext {
+  examples: string[];
+  collocations: { phrase: string; example: string; polish?: string }[];
+  prepositions: string[];
+  nuance: string;
+  polish: string[];
+  /** How the Polish equivalents differ, and traps for Polish speakers. */
+  polishNote?: string;
+  generatedAt: string;
+}
+
+export interface Review {
+  at: string;
+  result: "known" | "notyet";
+}
+
+export interface Word {
+  /** Cambridge sense id (data-wl-senseid), e.g. "ID_00026820_01". */
+  id: string;
+  headword: string;
+  pos?: string;
+  uk?: Pronunciation;
+  us?: Pronunciation;
+  guideword?: string;
+  level?: string;
+  definition: string;
+  /** Grammar patterns Cambridge shows, e.g. "+ to infinitive". */
+  grammar: string[];
+  examples: string[];
+  /** Suggestions from Cambridge English–Polish (often weak). */
+  polish: string[];
+  /** Your own Polish translation: the one the cards show first. */
+  myPolish?: string;
+  /** Your own clue, shown on the front of a flip card so you know which meaning is meant. */
+  myHint?: string;
+  url: string;
+  listId: string;
+  addedAt: string;
+  updatedAt: string;
+  learntAt?: string;
+  reviews: Review[];
+  ai?: AiContext;
+}
+
+export interface WordList {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface Store {
+  version: 1;
+  updatedAt: string;
+  lists: WordList[];
+  words: Record<string, Word>;
+}
+
+/** What the extension scrapes from a Cambridge page, before it joins a list. */
+export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint">;
+
+/**
+ * Every change is an operation. Devices queue operations and replay them on top of the
+ * latest copy from Google Drive, so two devices editing at once rarely lose anything.
+ */
+export type Op =
+  /** listId: put it in that list (if it has room); listName: that list, created if needed. */
+  | { type: "addWord"; at: string; word: WordDraft; listName?: string; listId?: string }
+  | { type: "moveWord"; at: string; wordId: string; listId?: string; listName?: string }
+  | { type: "review"; at: string; wordId: string; result: "known" | "notyet" }
+  | { type: "unlearn"; at: string; wordId: string }
+  | { type: "deleteWord"; at: string; wordId: string }
+  | { type: "setAi"; at: string; wordId: string; ai: AiContext }
+  | { type: "setPolish"; at: string; wordId: string; text: string }
+  | { type: "setHint"; at: string; wordId: string; text: string }
+  | { type: "renameList"; at: string; listId: string; name: string }
+  /** Removes the list and every word in it (learnt ones too). */
+  | { type: "deleteList"; at: string; listId: string };
+
+export const LIST_LIMIT = 200;
+export const DRIVE_FILE_NAME = "parrot-data.json";
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";

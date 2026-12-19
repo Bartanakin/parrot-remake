@@ -1,0 +1,353 @@
+import { CAMBRIDGE, entryBlocks, fetchPolish, polishFor, readAllSenses, readSenses } from "../shared/cambridge.ts";
+import type { Op, WordDraft } from "../shared/types.ts";
+import { send, type SaveResult, type Status } from "./messages.ts";
+
+const isEntryPage = /\/dictionary\/english\/[^/]+/.test(location.pathname);
+const isWordListPage = /\/plus\/wordlist\/\d+/.test(location.pathname);
+
+const polishCache = new Map<string, Promise<Map<string, string[]>>>();
+async function withPolish(draft: WordDraft): Promise<WordDraft> {
+  const key = draft.headword.toLowerCase();
+  if (!polishCache.has(key)) polishCache.set(key, fetchPolish(draft.headword).catch(() => new Map()));
+  return { ...draft, polish: polishFor(await polishCache.get(key)!, draft.pos) };
+}
+
+function toast(message: string, isError = false) {
+  const el = document.createElement("div");
+  el.className = "parrot-toast" + (isError ? " parrot-error" : "");
+  el.textContent = message;
+  document.body.append(el);
+  setTimeout(() => el.remove(), isError ? 8000 : 3000);
+}
+
+async function save(ops: Op[]): Promise<SaveResult> {
+  const result = await send<SaveResult>({ kind: "save", ops });
+  if (!result.ok) toast(`Saved on this computer, not yet on Google Drive: ${result.error}`, true);
+  return result;
+}
+
+/* ---------- Entry pages: "+ Parrot" beside every meaning opens one save form ---------- */
+
+let status: Status | undefined;
+const NEW_LIST = "__new__";
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const node: HTMLElementTagNameMap[K] = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+}
+
+/** One form for everything: which list, your Polish, your hint. Enter saves, Escape closes. */
+function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => void) {
+  document.querySelector(".parrot-form")?.remove();
+  const s = status!;
+  const saved = s.saved[draft.id];
+
+  // List picker: your lists (full ones greyed out), then "New list…".
+  const select = el("select", { className: "parrot-field" });
+  for (const l of s.lists) {
+    const full = l.count >= 200 && l.id !== saved?.listId;
+    select.append(el("option", { value: l.id, disabled: full, textContent: `${l.name} (${l.count}/200)${full ? " — full" : ""}` }));
+  }
+  select.append(el("option", { value: NEW_LIST, textContent: "+ New list…" }));
+  const usable = (id?: string) => s.lists.some((l) => l.id === id && (l.count < 200 || l.id === saved?.listId));
+  select.value = saved?.listId ?? (usable(s.lastListId) ? s.lastListId! : s.lists.find((l) => l.count < 200)?.id ?? NEW_LIST);
+  const newName = el("input", { className: "parrot-field", placeholder: "Name of the new list", value: `List ${s.lists.length + 1}` });
+  const newRow = el("label", { className: "parrot-row" }, "New list", newName);
+  const syncNew = () => (newRow.hidden = select.value !== NEW_LIST);
+  select.addEventListener("change", () => {
+    syncNew();
+    if (select.value === NEW_LIST) newName.select();
+  });
+  syncNew();
+
+  const polish = el("input", { className: "parrot-field", value: saved?.myPolish ?? "", placeholder: "Your Polish translation" });
+  const chips = el("div", { className: "parrot-chips" });
+  void withPolish(draft).then((w) => {
+    if (!w.polish.length) return;
+    chips.append("Cambridge: ");
+    for (const t of w.polish.slice(0, 5)) {
+      const chip = el("button", { type: "button", className: "parrot-chip", textContent: t });
+      chip.addEventListener("click", () => {
+        polish.value = polish.value.trim() ? `${polish.value.trim()}, ${t}` : t;
+        polish.focus();
+      });
+      chips.append(chip);
+    }
+  });
+  const hint = el("input", {
+    className: "parrot-field",
+    value: saved?.myHint ?? "",
+    placeholder: `Shown on the flip card${draft.guideword ? `, e.g. ${draft.guideword.toLowerCase()}` : ""}`,
+  });
+
+  const saveBtn = el("button", { type: "button", className: "parrot-primary", textContent: saved ? "Save changes" : "Save to Parrot" });
+  const cancel = el("button", { type: "button", className: "parrot-secondary", textContent: "Cancel" });
+  const form = el(
+    "div",
+    { className: "parrot-form" },
+    el("div", { className: "parrot-title" }, el("b", { textContent: draft.headword }), ` ${draft.pos ?? ""}`),
+    el("label", { className: "parrot-row" }, "List", select),
+    newRow,
+    el("label", { className: "parrot-row" }, "🇵🇱 Polish", polish),
+    chips,
+    el("label", { className: "parrot-row" }, "💬 Hint", hint),
+    el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { textContent: "Enter saves · Esc closes" })),
+  );
+
+  const close = () => form.remove();
+  const submit = async () => {
+    const at = new Date().toISOString();
+    const isNew = select.value === NEW_LIST;
+    const listName = isNew ? newName.value.trim() || `List ${s.lists.length + 1}` : undefined;
+    const listId = isNew ? undefined : select.value;
+    const ops: Op[] = [{ type: "addWord", at, word: await withPolish(draft), listId, listName }];
+    if (saved && (isNew || listId !== saved.listId)) ops.push({ type: "moveWord", at, wordId: draft.id, listId, listName });
+    if (polish.value.trim() !== (saved?.myPolish ?? "")) ops.push({ type: "setPolish", at, wordId: draft.id, text: polish.value });
+    if (hint.value.trim() !== (saved?.myHint ?? "")) ops.push({ type: "setHint", at, wordId: draft.id, text: hint.value });
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+    const result = await save(ops);
+    status = result.status;
+    const list = status.lists.find((l) => l.id === status!.saved[draft.id]?.listId);
+    if (result.ok) toast(`Saved “${draft.headword}”${list ? ` to ${list.name} (${list.count}/200)` : ""}`);
+    close();
+    onSaved();
+  };
+  saveBtn.addEventListener("click", () => void submit());
+  cancel.addEventListener("click", close);
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+    if (e.key === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") {
+      e.preventDefault();
+      void submit();
+    }
+  });
+  button.closest(".def-block")?.append(form) ?? button.after(form);
+  (saved ? polish : select).focus();
+}
+
+async function addSaveButtons() {
+  status = await send<Status>({ kind: "status" });
+  for (const block of entryBlocks(document)) {
+    for (const { el: senseEl, draft } of readSenses(block, location.href)) {
+      if (senseEl.querySelector(".parrot-save")) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "parrot-save";
+      const mark = () => {
+        const saved = status?.saved[draft.id];
+        const list = status?.lists.find((l) => l.id === saved?.listId);
+        button.textContent = saved ? `✓ ${list?.name ?? "In Parrot"}` : "+ Parrot";
+        button.classList.toggle("parrot-saved", !!saved);
+        button.title = saved ? "In Parrot — click to edit, or move it to another list" : `Save “${draft.headword}” (this meaning) to Parrot`;
+      };
+      mark();
+      button.addEventListener("click", () => {
+        if (!status) return;
+        openForm(button, draft, () => document.querySelectorAll<HTMLButtonElement>(".parrot-save").forEach((b) => b.dispatchEvent(new Event("parrot:refresh"))));
+      });
+      button.addEventListener("parrot:refresh", mark);
+      const anchor = senseEl.querySelector(".ddef_h") ?? senseEl;
+      anchor.prepend(button);
+    }
+  }
+}
+
+/* ---------- Word list pages: import the whole Cambridge list ---------- */
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+interface ListItem {
+  url: string;
+  senseId?: string;
+  definition: string;
+}
+
+/** Cambridge does not document its word-list markup, so this reads it defensively. */
+function readListItems(): ListItem[] {
+  const main = document.querySelector("main, #main, .page") ?? document.body;
+  const links = [...main.querySelectorAll<HTMLAnchorElement>('a[href*="/dictionary/english/"]')];
+  const items = new Map<string, ListItem>();
+  for (const a of links) {
+    const row = a.closest("li, tr, .wordlist-item, [data-wl-senseid], [data-senseid], [data-sense-id]") ?? a.parentElement!;
+    const senseId =
+      row.getAttribute("data-wl-senseid") ??
+      row.getAttribute("data-senseid") ??
+      row.getAttribute("data-sense-id") ??
+      row.querySelector("[data-wl-senseid],[data-senseid],[data-sense-id]")?.getAttribute("data-wl-senseid") ??
+      undefined;
+    const url = new URL(a.getAttribute("href")!, CAMBRIDGE);
+    // Only real entries (".../dictionary/english/<word>"), not the dictionary's home page or menus.
+    if (!/\/dictionary\/english\/[^/]+/.test(url.pathname)) continue;
+    if (a.closest("header, nav, footer, .hdn, [aria-hidden='true']")) continue;
+    const definition = (row.textContent ?? "").replace(/\s+/g, " ").trim();
+    const key = senseId ?? url.pathname + "|" + definition;
+    if (!items.has(key)) items.set(key, { url: url.href, senseId: senseId ?? (url.hash.slice(1) || undefined), definition });
+  }
+  return [...items.values()];
+}
+
+/**
+ * Cambridge shows 50 words and loads the next 50 only as you scroll, from
+ * /plus/wordlist/<id>/entries/<page>/<filter> (JSON, 50 per page). Reading those pages
+ * gets the whole list without scrolling. Falls back to the words on screen if that fails.
+ */
+async function fetchAllListItems(onPage: (count: number) => void): Promise<ListItem[] | undefined> {
+  const id = location.pathname.match(/\/plus\/wordlist\/(\d+)/)?.[1];
+  if (!id) return undefined;
+  const filter = document.querySelector<HTMLSelectElement>(".js-plus-select-go")?.value ?? "";
+  const text = (html: string) => (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim();
+  const items = new Map<string, ListItem>();
+  for (let page = 1; page <= 60; page++) {
+    let entries: { entryUrl?: string; headword?: string; definition?: string }[];
+    try {
+      const res = await fetch(`${CAMBRIDGE}/plus/wordlist/${id}/entries/${page}/${encodeURIComponent(filter)}`, {
+        credentials: "include",
+        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+      });
+      if (!res.ok) throw new Error(`Cambridge answered ${res.status}`);
+      entries = await res.json();
+      if (!Array.isArray(entries)) throw new Error("unexpected answer");
+    } catch (e) {
+      console.warn("Parrot: could not read word list page", page, e);
+      return page === 1 ? undefined : [...items.values()];
+    }
+    for (const e of entries) {
+      if (!e.entryUrl) continue;
+      const url = new URL(e.entryUrl, CAMBRIDGE);
+      const definition = `${e.headword ?? ""} ${text(e.definition ?? "")}`.trim();
+      const key = url.href + "|" + definition;
+      if (!items.has(key)) items.set(key, { url: url.href, senseId: url.hash.slice(1) || undefined, definition });
+    }
+    onPage(items.size);
+    if (entries.length < 50) break;
+    await sleep(300);
+  }
+  return [...items.values()];
+}
+
+type Match = { draft: WordDraft; how: "exact" | "definition" | "guess" };
+
+/** Pick the meaning on the entry page that the list item refers to. */
+function matchSense(drafts: WordDraft[], item: ListItem): Match | undefined {
+  if (item.senseId) {
+    const byId = drafts.find((d) => d.id === item.senseId);
+    if (byId) return { draft: byId, how: "exact" };
+  }
+  const rowText = item.definition.toLowerCase();
+  const byDef = drafts.find((d) => d.definition && rowText.includes(d.definition.toLowerCase().slice(0, 40)));
+  if (byDef) return { draft: byDef, how: "definition" };
+  return drafts[0] && { draft: drafts[0], how: "guess" };
+}
+
+const wordFromUrl = (url: string) => decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() ?? url).replace(/-/g, " ");
+
+/** A panel listing what went wrong, with a retry for the failed words. */
+function showReport(listName: string, done: number, guessed: string[], failed: { item: ListItem; reason: string }[], retry: (items: ListItem[]) => void) {
+  document.querySelector(".parrot-report")?.remove();
+  const panel = document.createElement("div");
+  panel.className = "parrot-report";
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  panel.innerHTML = `
+    <b>Parrot: imported ${done} into “${esc(listName)}”</b>
+    ${guessed.length ? `<p>Meaning picked by best guess (check these in the app): ${guessed.map(esc).join(", ")}</p>` : ""}
+    ${failed.length ? `<p>Not imported:</p><ul>${failed.map((f) => `<li><a href="${esc(f.item.url)}" target="_blank">${esc(wordFromUrl(f.item.url))}</a> — ${esc(f.reason)}</li>`).join("")}</ul>
+      <button class="parrot-retry">Try the failed ones again</button>` : ""}
+    <button class="parrot-close">Close</button>`;
+  panel.querySelector(".parrot-close")!.addEventListener("click", () => panel.remove());
+  panel.querySelector(".parrot-retry")?.addEventListener("click", () => {
+    panel.remove();
+    retry(failed.map((f) => f.item));
+  });
+  document.body.append(panel);
+}
+
+/**
+ * The list's name. Cambridge's page starts with hidden notices such as "Logout successful",
+ * so only visible headings count; otherwise the name comes from the address
+ * (/plus/wordlist/12345_my-list-name).
+ */
+function readListName(): string {
+  const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  const notice = /successful|log ?in|log ?out|sign ?(in|up)|cambridge dictionary|word lists?$/i;
+  const main = document.querySelector("main, #main, .page") ?? document.body;
+  for (const h of main.querySelectorAll<HTMLElement>("h1, h2, .wordlist-name")) {
+    const visible = h.checkVisibility ? h.checkVisibility() : h.offsetParent !== null;
+    const text = clean(h.textContent);
+    if (visible && text && text.length <= 80 && !notice.test(text)) return text;
+  }
+  const slug = location.pathname.match(/\/plus\/wordlist\/\d+_?([^/]*)/)?.[1];
+  if (slug) {
+    const name = decodeURIComponent(slug).replace(/[-_]+/g, " ").trim();
+    if (name) return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  return clean(document.title.split(/[|–-]/)[0]) || "Imported list";
+}
+
+function addImportButton() {
+  let listName = readListName();
+  const button = document.createElement("button");
+  button.className = "parrot-import";
+  button.textContent = "Import this list into Parrot";
+  document.body.append(button);
+  const run = async (items: ListItem[]) => {
+    button.disabled = true;
+    let batch: Op[] = [];
+    let done = 0;
+    const guessed: string[] = [];
+    const failed: { item: ListItem; reason: string }[] = [];
+    for (const [i, item] of items.entries()) {
+      button.textContent = `Importing ${i + 1} of ${items.length}…`;
+      try {
+        const res = await fetch(item.url, { credentials: "include" });
+        if (!res.ok) throw new Error(res.status === 404 ? "Cambridge has no page at this address" : `Cambridge answered ${res.status}`);
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        const senses = readAllSenses(doc, item.url);
+        if (!senses.length) throw new Error("no meanings found on its page (maybe a phrase or a redirect)");
+        const match = matchSense(senses, item)!;
+        if (match.how === "guess" && senses.length > 1) guessed.push(match.draft.headword);
+        batch.push({ type: "addWord", at: new Date().toISOString(), word: await withPolish(match.draft), listName });
+        done++;
+      } catch (e) {
+        failed.push({ item, reason: (e as Error).message || "unknown error" });
+        console.warn("Parrot import failed", item, e);
+      }
+      if (batch.length >= 20) {
+        await save(batch);
+        batch = [];
+      }
+      await sleep(700); // be gentle with Cambridge's servers
+    }
+    if (batch.length) await save(batch);
+    button.disabled = false;
+    button.textContent = "Import this list into Parrot";
+    showReport(listName, done, guessed, failed, run);
+  };
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Reading the list…";
+    const fetched = await fetchAllListItems((n) => (button.textContent = `Reading the list… ${n} words`));
+    const onScreen = readListItems();
+    // Use whichever found more: the full list from Cambridge, or the words on screen.
+    const items = fetched && fetched.length >= onScreen.length ? fetched : onScreen;
+    button.disabled = false;
+    button.textContent = "Import this list into Parrot";
+    if (!items.length) {
+      toast("Parrot could not find any words on this page. Scroll to load the whole list, then try again.", true);
+      return;
+    }
+    const partial = !fetched || fetched.length < onScreen.length;
+    const split = items.length > 200 ? `\nParrot lists hold 200 words, so it will be split into ${Math.ceil(items.length / 200)} lists.` : "";
+    const warn = partial ? "\n(Parrot could only read the words shown on screen. If the list is longer, scroll to the bottom first.)" : "";
+    const name = prompt(`Import ${items.length} words into Parrot.${split}${warn}\n\nName of the list in Parrot:`, listName)?.trim();
+    if (name) {
+      listName = name;
+      void run(items);
+    }
+  });
+}
+
+if (isEntryPage) addSaveButtons();
+if (isWordListPage) addImportButton();

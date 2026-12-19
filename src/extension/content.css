@@ -1,0 +1,84 @@
+.parrot-save {
+  float: right;
+  margin: 0 0 4px 8px;
+  padding: 2px 10px;
+  border: 1px solid #2f7d4f;
+  border-radius: 999px;
+  background: #fff;
+  color: #2f7d4f;
+  font: 600 12px/18px system-ui, sans-serif;
+  cursor: pointer;
+}
+.parrot-save:hover { background: #eaf5ee; }
+.parrot-save.parrot-saved { background: #2f7d4f; color: #fff; }
+.parrot-import {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 100000;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #2f7d4f;
+  color: #fff;
+  font: 600 14px system-ui, sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+.parrot-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 100001;
+  max-width: 480px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #1f2a24;
+  color: #fff;
+  font: 14px/1.4 system-ui, sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.parrot-toast.parrot-error { background: #8a2c20; }
+.parrot-report {
+  position: fixed;
+  right: 20px;
+  bottom: 76px;
+  z-index: 100001;
+  width: 360px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f2a24;
+  font: 14px/1.45 system-ui, sans-serif;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  border-top: 4px solid #2f7d4f;
+}
+.parrot-report ul { margin: 4px 0 8px; padding-left: 18px; }
+.parrot-report button { margin: 6px 8px 0 0; padding: 5px 12px; border: 1px solid #2f7d4f; border-radius: 6px; background: #2f7d4f; color: #fff; font-weight: 600; cursor: pointer; }
+.parrot-report .parrot-close { background: #fff; color: #2f7d4f; }
+.parrot-form {
+  clear: both;
+  margin: 8px 0 10px;
+  padding: 12px 14px;
+  border: 1px solid #2f7d4f;
+  border-radius: 10px;
+  background: #f6fbf7;
+  color: #1f2a24;
+  font: 14px/1.4 system-ui, sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.parrot-title { margin-bottom: 8px; font-size: 15px; }
+.parrot-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+.parrot-row[hidden] { display: none; }
+.parrot-field { width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid #b9cdbf; border-radius: 6px; background: #fff; color: #1f2a24; font: 14px system-ui, sans-serif; }
+.parrot-field:focus { outline: 2px solid #2f7d4f; outline-offset: 0; border-color: #2f7d4f; }
+.parrot-chips { margin: -2px 0 4px 98px; font-size: 12px; color: #5c6b62; }
+.parrot-chip { margin: 2px 4px 0 0; padding: 1px 9px; border: 0; border-radius: 999px; background: #dcefe2; color: #2f7d4f; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+.parrot-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.parrot-actions small { margin-left: auto; color: #5c6b62; }
+.parrot-primary, .parrot-secondary { padding: 5px 14px; border: 1px solid #2f7d4f; border-radius: 6px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+.parrot-primary { background: #2f7d4f; color: #fff; }
+.parrot-secondary { background: #fff; color: #2f7d4f; }

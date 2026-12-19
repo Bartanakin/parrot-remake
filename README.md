@@ -1,0 +1,73 @@
+# Parrot: vocabulary from Cambridge Dictionary
+
+Parrot has three parts that share one data file in your Google Drive:
+
+| Part | Where | What it does |
+|---|---|---|
+| Firefox extension | `dist/extension` | Adds **+ Parrot** next to every meaning on Cambridge Dictionary. Saves the word, IPA, UK/US recordings, level, definition, examples, grammar and prepositions. After saving, a box lets you type your own Polish translation. On your Cambridge word-list pages it adds **Import this list into Parrot**. |
+| Web app | `dist/app` | Install it on the PC and on Android. Reviews shuffled cards one by one: **Flip cards**, **Listen & spell** or **Fill the gap**. "I know it" moves a word to the learnt pile. You can edit your Polish translation on every card; Cambridge's translations show only as suggestions. |
+| AI context | inside the web app | **✨ More context** asks Claude for extra examples, collocations, prepositions, nuance and Polish equivalents for that one meaning. The answer is saved, so it is paid for once. |
+
+Lists hold up to 200 words. When one is full, the next word starts a new list.
+
+## Data
+
+- One file, `parrot-data.json`, in the hidden **app data** folder of your Google Drive. Parrot can see only its own file, not the rest of your Drive.
+- Each device keeps a local copy and a queue of changes. On sync it fetches the latest file, replays its queued changes on it, and saves it back. Two devices editing at the same time don't overwrite each other.
+- Your Anthropic API key stays in the browser where you typed it. It is never put in Google Drive.
+
+## One-time setup
+
+### 1. Google Cloud (about 10 minutes)
+
+1. Go to <https://console.cloud.google.com/>, create a project (e.g. "Parrot").
+2. **APIs & Services → Library**: enable **Google Drive API**.
+3. **Google Auth Platform → Branding / Audience**: user type **External**, leave it in **Testing**, and add your own Google account under **Test users**.
+4. **Data access**: add the scope `https://www.googleapis.com/auth/drive.appdata`.
+5. **Clients → Create client → Web application**:
+   - **Authorized JavaScript origins**: `http://localhost:5173`, `http://127.0.0.1:5173`, and later the address where you host the app (e.g. `https://<you>.github.io`).
+   - **Authorized redirect URIs**: the address the extension shows in its popup (it looks like `https://<long-id>.extensions.allizom.org/`). Load the extension once (step 3) to see it.
+6. Copy the client ID into a file named `.env` in this folder:
+
+   ```
+   VITE_GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   ```
+
+### 2. Build
+
+```powershell
+npm install
+npm run build
+```
+
+### 3. Firefox extension
+
+- **Try it**: `about:debugging` → **This Firefox** → **Load Temporary Add-on…** → pick `dist/extension/manifest.json`. Firefox removes temporary add-ons when it restarts.
+- **Keep it**: sign it as an unlisted add-on on addons.mozilla.org (free; `npx web-ext sign --channel unlisted`), then install the signed `.xpi`.
+- If Firefox asks, allow access to `dictionary.cambridge.org` and `www.googleapis.com`.
+
+### 4. Web app on PC and Android
+
+Run it on this PC with `npm run dev` → <http://127.0.0.1:5173>.
+
+To use it on the phone, it needs an HTTPS address. Host the `dist/app` folder on any static host (GitHub Pages, Netlify, Cloudflare Pages), add that address to the Google client's JavaScript origins, open it in Chrome on Android and choose **Add to Home screen / Install app**.
+
+### 5. Claude (optional)
+
+Sign in at <https://platform.claude.com>, create an API key, and paste it in the app's **Settings** on each device where you want **More context**. A request costs about a cent.
+
+## Development
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Web app at <http://127.0.0.1:5173>. Add `#demo` to the address to try sample words without Google. |
+| `npm test` | Tests for the list and sync logic. |
+| `npm run check:cambridge` | Reads three live Cambridge entries and prints what Parrot extracts. Run it if saving stops working: Cambridge may have changed its pages. |
+| `npm run build` | Type-check, then build `dist/app` and `dist/extension`. |
+
+Code: `src/shared` (data model, Google Drive, Cambridge reader), `src/extension`, `src/app`.
+
+## Known limits
+
+- The Cambridge word-list importer reads Cambridge's list page heuristically. It has not yet been tried on a real list (those pages need your Cambridge login). Scroll to the bottom of a long list first so every word is on the page.
+- Google sign-in in the web app lasts about an hour; Parrot then renews it, sometimes with a quick Google pop-up.

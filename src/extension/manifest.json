@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Parrot – save words from Cambridge",
+  "short_name": "Parrot",
+  "version": "0.1.0",
+  "description": "Save Cambridge Dictionary meanings to your Parrot word lists on Google Drive.",
+  "browser_specific_settings": {
+    "gecko": { "id": "parrot@parrot-vocab.local", "strict_min_version": "128.0" }
+  },
+  "permissions": ["identity", "storage"],
+  "host_permissions": ["https://dictionary.cambridge.org/*", "https://www.googleapis.com/*"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    {
+      "matches": ["https://dictionary.cambridge.org/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Parrot", "default_icon": "icon.svg" },
+  "icons": { "48": "icon.svg", "96": "icon.svg" }
+}

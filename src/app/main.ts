@@ -1,0 +1,492 @@
+import "./style.css";
+import { activeWords, learntWords, shuffle, wordsInList } from "../shared/store.ts";
+import type { Word } from "../shared/types.ts";
+import { getApiKey, setApiKey } from "./apikey.ts";
+import { CLIENT_ID, signOut } from "./auth.ts";
+import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
+
+type Mode = "flip" | "listen" | "gap";
+type View =
+  | { name: "home" }
+  | { name: "review"; listId?: string; mode: Mode; queue: string[]; index: number; revealed: boolean; known: number; answer?: string }
+  | { name: "learnt" }
+  | { name: "list"; listId: string }
+  | { name: "settings"; from?: View };
+
+const MODES: { id: Mode; icon: string; label: string; hint: string }[] = [
+  { id: "flip", icon: "🃏", label: "Flip cards", hint: "See the word, recall the meaning" },
+  { id: "listen", icon: "🎧", label: "Listen &amp; spell", hint: "Hear it, type it" },
+  { id: "gap", icon: "✍️", label: "Fill the gap", hint: "Complete the example" },
+];
+/** Remembered between visits, and kept when the screen redraws. */
+let reviewMode: Mode = (localStorage.getItem("parrot.mode") as Mode | null) ?? "flip";
+
+const app = document.getElementById("app")!;
+let view: View = { name: "home" };
+/** Words waiting for Claude, with the time the request started. */
+const aiBusy = new Map<string, number>();
+const aiErrors = new Map<string, string>();
+/** Words unfolded in a list view, kept open across redraws. */
+const openWords = new Set<string>();
+
+const now = () => new Date().toISOString();
+const esc = (s: string | undefined) =>
+  (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function go(next: View) {
+  view = next;
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* ---------------- shared pieces ---------------- */
+
+function syncBadge(): string {
+  const s = getSyncState();
+  const pending = getPending();
+  const text = {
+    idle: pending ? `${pending} change(s) to sync` : "Synced with Google Drive",
+    syncing: "Syncing…",
+    offline: `Offline${pending ? ` · ${pending} change(s) waiting` : ""}`,
+    signedOut: "Not signed in",
+    error: `Sync problem: ${s.message ?? ""}`,
+  }[s.kind];
+  return `<button class="badge badge-${s.kind}" data-act="sync" title="Sync now">${esc(text)}</button>`;
+}
+
+function header(title: string, back = true): string {
+  return `<header>
+    ${back ? `<button class="link" data-act="home">← Lists</button>` : `<h1>🦜 Parrot</h1>`}
+    ${back ? `<h2>${esc(title)}</h2>` : ""}
+    <span class="spacer"></span>
+    ${syncBadge()}
+    ${back ? "" : `<button class="icon" data-act="settings" title="Settings">⚙</button>`}
+  </header>`;
+}
+
+function play(url?: string) {
+  if (url) new Audio(url).play().catch(() => alert("Could not play the recording."));
+}
+
+/** Play buttons, with the IPA transcription unless it is hidden (front of a flip card). */
+function pronButtons(w: Word, showIpa = true): string {
+  const one = (label: string, p?: { ipa?: string; audio?: string }) =>
+    p ? `<span class="pron"><button class="audio" data-audio="${esc(p.audio)}" ${p.audio ? "" : "disabled"} title="Play ${label} pronunciation">🔊 ${label}</button>${showIpa && p.ipa ? ` <span class="ipa">/${esc(p.ipa)}/</span>` : ""}</span>` : "";
+  return one("UK", w.uk) + one("US", w.us);
+}
+
+/** Highlight the headword inside a Cambridge example. */
+function mark(sentence: string, w: Word): string {
+  const stem = w.headword.split(" ")[0].slice(0, Math.max(3, w.headword.length - 2));
+  return esc(sentence).replace(new RegExp(`\\b(${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\w*)`, "gi"), "<mark>$1</mark>");
+}
+
+function aiLoading(id: string): string {
+  const secs = Math.round((Date.now() - (aiBusy.get(id) ?? Date.now())) / 1000);
+  return `<div class="ai-loading" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <div><b>Asking Claude for more context…</b> <span class="muted" data-ai-timer="${esc(id)}">${secs} s</span><br>
+    <small class="muted">Usually 10–40 seconds. You can keep going; the answer is saved when it arrives.</small></div>
+  </div>`;
+}
+
+function cardBack(w: Word): string {
+  const ai = w.ai;
+  const busy = aiBusy.has(w.id);
+  const aiPart = ai
+    ? `${busy ? aiLoading(w.id) : ""}<section class="ai${busy ? " stale" : ""}">
+        <h4>More context <small>(Claude)</small></h4>
+        ${
+          ai.polish.length
+            ? `<div class="po-polsku"><p><b>🇵🇱 Po polsku</b> <small class="muted">tap to add to your translation</small></p>
+                <p>${ai.polish.map((h) => `<button class="chip" data-use-polish="${esc(h)}" data-id="${esc(w.id)}">${esc(h)}</button>`).join(" ")}</p>
+                ${ai.polishNote ? `<p>${esc(ai.polishNote)}</p>` : `<p class="muted">Press “Ask again” to get notes on the Polish equivalents and Polish versions of the collocations.</p>`}
+              </div>`
+            : ""
+        }
+        ${ai.nuance ? `<p>${esc(ai.nuance)}</p>` : ""}
+        ${ai.prepositions.length ? `<p><b>Patterns:</b> ${ai.prepositions.map(esc).join(" · ")}</p>` : ""}
+        ${ai.collocations.length ? `<p><b>Collocations</b></p><ul>${ai.collocations.map((c) => `<li><b>${esc(c.phrase)}</b>${c.polish ? ` <span class="pl">(${esc(c.polish)})</span>` : ""} — ${esc(c.example)}</li>`).join("")}</ul>` : ""}
+        ${ai.examples.length ? `<p><b>More examples</b></p><ul>${ai.examples.map((e) => `<li>${mark(e, w)}</li>`).join("")}</ul>` : ""}
+        ${busy ? "" : `<button class="link" data-act="ai" data-id="${esc(w.id)}">↻ Ask again</button>`}
+      </section>`
+    : !getApiKey()
+      ? `<div class="ai"><p>✨ <b>More context (AI)</b> needs a Claude API key on this device.</p>
+          <button class="secondary" data-act="settings">Add your key in Settings</button></div>`
+      : busy
+        ? aiLoading(w.id)
+        : `<button class="secondary" data-act="ai" data-id="${esc(w.id)}">✨ More context (AI)</button>`;
+  // Cambridge's suggestions sit under your field; Claude's have their own "Po polsku" section.
+  const hints = w.polish;
+  return `
+    <div class="meaning">
+      ${w.level ? `<span class="level">${esc(w.level)}</span>` : ""}
+      ${w.guideword ? `<span class="gw">(${esc(w.guideword)})</span>` : ""}
+      <p class="def">${esc(w.definition)}</p>
+      ${w.grammar.length ? `<p class="grammar"><b>Grammar &amp; prepositions:</b> ${w.grammar.map((g) => `<span class="tag">${esc(g)}</span>`).join(" ")}</p>` : ""}
+      ${w.examples.length ? `<ul class="examples">${w.examples.map((e) => `<li>${mark(e, w)}</li>`).join("")}</ul>` : ""}
+    </div>
+    <label class="polish">🇵🇱 <input data-polish="${esc(w.id)}" value="${esc(w.myPolish)}" placeholder="Your Polish translation" /></label>
+    <label class="polish" title="Shown on the front of the flip card">💬 <input data-hint="${esc(w.id)}" value="${esc(w.myHint)}" placeholder="Your hint for the front of the card${w.guideword ? `, e.g. ${esc(w.guideword.toLowerCase())}` : ""}" /></label>
+    ${hints.length ? `<p class="hint">Cambridge suggests: ${hints.map((h) => `<button class="chip" data-use-polish="${esc(h)}" data-id="${esc(w.id)}">${esc(h)}</button>`).join(" ")}</p>` : ""}
+    ${aiErrors.has(w.id) ? `<p class="error-box">⚠ ${esc(aiErrors.get(w.id))}</p>` : ""}
+    ${aiPart}
+    <p><a href="${esc(w.url)}" target="_blank" rel="noopener">Open in Cambridge Dictionary ↗</a></p>`;
+}
+
+/* ---------------- views ---------------- */
+
+function home(): string {
+  const store = getStore();
+  const learnt = learntWords(store).length;
+  const signedOut = getSyncState().kind === "signedOut";
+  const lists = [...store.lists].reverse();
+  return `${header("", false)}
+  <main>
+    ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
+    ${signedOut ? `<div class="panel"><p>Sign in with Google to load your words from Google Drive.</p><button data-act="signin">Sign in with Google</button></div>` : ""}
+    <div class="panel start">
+      <h3>Review</h3>
+      <p>${activeWords(store).length} words to review, ${learnt} learnt.</p>
+      <div class="modes" role="radiogroup" aria-label="Review mode">
+        ${MODES.map(
+          (m) => `<label class="mode${reviewMode === m.id ? " on" : ""}">
+            <input type="radio" name="mode" value="${m.id}" ${reviewMode === m.id ? "checked" : ""}>
+            <span class="mode-icon" aria-hidden="true">${m.icon}</span>
+            <span><b>${m.label}</b><small>${m.hint}</small></span>
+          </label>`,
+        ).join("")}
+      </div>
+      <button data-act="review" ${activeWords(store).length ? "" : "disabled"}>Shuffle all lists</button>
+    </div>
+    <h3>Lists</h3>
+    ${lists.length ? "" : `<p class="muted">No words yet. Save some from Cambridge Dictionary with the Firefox extension.</p>`}
+    <ul class="lists">
+      ${lists
+        .map((l) => {
+          const all = wordsInList(store, l.id);
+          const todo = all.filter((w) => !w.learntAt).length;
+          return `<li>
+            <button class="link listname" data-act="list" data-id="${esc(l.id)}">${esc(l.name)}</button>
+            <span class="muted">${todo} to review · ${all.length}/200</span>
+            <button class="secondary" data-act="review" data-id="${esc(l.id)}" ${todo ? "" : "disabled"}>Review</button>
+          </li>`;
+        })
+        .join("")}
+    </ul>
+    <p><button class="link" data-act="learnt">📦 Learnt pile (${learnt})</button></p>
+  </main>`;
+}
+
+function review(v: Extract<View, { name: "review" }>): string {
+  const w = getStore().words[v.queue[v.index]];
+  if (!w) {
+    return `${header("Review")}
+      <main class="done"><h3>Done!</h3>
+      <p>${v.known} of ${v.queue.length} moved to the learnt pile.</p>
+      <button data-act="home">Back to lists</button></main>`;
+  }
+  // A word without a recording can't be a listening card: show it as a flip card instead.
+  const noAudio = v.mode === "listen" && !(w.uk?.audio || w.us?.audio);
+  const mode: Mode = noAudio ? "flip" : v.mode;
+  let front = noAudio && !v.revealed ? `<p class="muted note">No recording for this word, so it's a flip card.</p>` : "";
+  if (mode === "flip" || v.revealed) {
+    front += `<h2 class="headword">${esc(w.headword)}</h2><p class="pos">${esc(w.pos)}</p><div class="prons">${pronButtons(w, v.revealed)}</div>`;
+    // Your own hint tells you which meaning this card is about.
+    if (w.myHint) front += `<p class="my-hint">💬 ${esc(w.myHint)}</p>`;
+  }
+  if (!v.revealed && mode === "listen") {
+    const audio = w.uk?.audio ?? w.us?.audio;
+    front = `<p>Listen and type the word.</p>
+      <button class="audio big" data-audio="${esc(audio)}">🔊 Play</button>
+      ${w.pos ? `<p class="pos">${esc(w.pos)}</p>` : ""}
+      <input class="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type what you hear" />`;
+  }
+  if (!v.revealed && mode === "gap") {
+    const sentence = w.examples[0];
+    const blanked = sentence
+      ? esc(sentence).replace(new RegExp(w.headword.split(" ")[0].slice(0, -1) + "\\w*", "gi"), "_____")
+      : `<i>${esc(w.definition)}</i>`;
+    front = `<p>Which word fits?</p><p class="gap">${blanked}</p>
+      ${sentence ? `<p class="muted">${esc(w.definition)}</p>` : ""}
+      <input class="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" />`;
+  }
+  let check = "";
+  if (v.revealed && v.answer !== undefined) {
+    const ok = v.answer.trim().toLowerCase() === w.headword.toLowerCase();
+    check = `<p class="${ok ? "ok" : "error"}">${ok ? "✓ Correct spelling" : `✗ You typed “${esc(v.answer)}”`}</p>`;
+  }
+  return `${header(`Card ${v.index + 1} of ${v.queue.length}`)}
+  <main>
+    <div class="mode-switch" role="radiogroup" aria-label="Review mode">
+      ${MODES.map((m) => `<button class="${v.mode === m.id ? "on" : ""}" role="radio" aria-checked="${v.mode === m.id}" data-act="mode" data-mode="${m.id}">${m.icon} ${m.label}</button>`).join("")}
+    </div>
+    <article class="card">
+      ${front}
+      ${check}
+      ${v.revealed ? cardBack(w) : ""}
+    </article>
+    <div class="actions">
+      ${
+        v.revealed
+          ? `<button class="secondary" data-act="notyet">Not yet <kbd>1</kbd></button>
+             <button data-act="known">I know it ✓ <kbd>2</kbd></button>`
+          : `<button data-act="reveal">${mode === "flip" ? "Show meaning" : "Check"} <kbd>Space</kbd></button>`
+      }
+    </div>
+  </main>`;
+}
+
+function wordRows(words: Word[], learnt: boolean): string {
+  return `<ul class="words">${words
+    .map(
+      (w) => `<li><details data-word="${esc(w.id)}" ${openWords.has(w.id) ? "open" : ""}><summary><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.myPolish ?? w.definition)}</span></summary>
+        <div class="prons">${pronButtons(w)}</div>${cardBack(w)}
+        ${learnt ? `<button class="secondary" data-act="unlearn" data-id="${esc(w.id)}">Back to reviewing</button>` : ""}
+        <button class="link danger" data-act="delete" data-id="${esc(w.id)}">Delete word</button>
+      </details></li>`,
+    )
+    .join("")}</ul>`;
+}
+
+function listView(listId: string): string {
+  const store = getStore();
+  const list = store.lists.find((l) => l.id === listId);
+  if (!list) return home();
+  const words = wordsInList(store, listId).sort((a, b) => a.headword.localeCompare(b.headword));
+  return `${header(list.name)}<main>
+    <p><button class="link" data-act="rename" data-id="${esc(listId)}">Rename list</button>
+       <button class="link danger" data-act="deletelist" data-id="${esc(listId)}">Delete list</button></p>
+    ${wordRows(words, false)}</main>`;
+}
+
+function learntView(): string {
+  const words = learntWords(getStore());
+  return `${header("Learnt pile")}<main>
+    ${words.length ? "" : `<p class="muted">Words you mark “I know it” land here.</p>`}
+    ${wordRows(words, true)}</main>`;
+}
+
+function settings(from?: View): string {
+  const s = getSyncState();
+  return `${header("Settings")}<main>
+    ${from ? `<p><button class="link" data-act="back">← Back to your ${from.name === "review" ? "review" : "page"}</button></p>` : ""}
+    <div class="panel">
+      <h3>Google Drive</h3>
+      <p>Your words are kept in a hidden Parrot file in your Google Drive, so the PC, the phone and the Firefox extension all see the same lists.</p>
+      ${s.kind === "signedOut" ? `<button data-act="signin">Sign in with Google</button>` : `<button class="secondary" data-act="sync">Sync now</button> <button class="secondary" data-act="signout">Sign out</button>`}
+    </div>
+    <div class="panel">
+      <h3>Claude (AI context)</h3>
+      <p>Used only when you press “More context”. The key is stored on this device only, never in Google Drive. Each request costs roughly a cent.</p>
+      <input type="password" id="apikey" value="${esc(getApiKey())}" placeholder="sk-ant-…" autocomplete="off" />
+      <button data-act="savekey">Save key</button>
+      <p class="muted">Get a key: sign in at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com → API keys</a> (a Claude Console account, separate from claude.ai; it needs a little prepaid credit under Billing). Add the key on each device where you want AI context.</p>
+    </div>
+  </main>`;
+}
+
+function render() {
+  const focused = (document.activeElement as HTMLElement | null)?.dataset;
+  const focusedPolish = focused?.polish ?? focused?.hint;
+  if (focusedPolish) return; // don't wipe what is being typed
+  app.innerHTML =
+    view.name === "home" ? home()
+    : view.name === "review" ? review(view)
+    : view.name === "list" ? listView(view.listId)
+    : view.name === "learnt" ? learntView()
+    : settings(view.from);
+  app.querySelector<HTMLInputElement>("input.answer")?.focus();
+}
+
+/* ---------------- actions ---------------- */
+
+function startReview(listId?: string) {
+  const mode = reviewMode;
+  const words = activeWords(getStore(), listId);
+  if (!words.length) return alert("No words to review here.");
+  go({ name: "review", listId, mode, queue: shuffle(words).map((w) => w.id), index: 0, revealed: false, known: 0 });
+}
+
+function reveal() {
+  if (view.name !== "review" || view.revealed) return;
+  const answer = app.querySelector<HTMLInputElement>("input.answer")?.value;
+  view = { ...view, revealed: true, answer };
+  render();
+}
+
+function rate(result: "known" | "notyet") {
+  if (view.name !== "review" || !view.revealed) return;
+  const id = view.queue[view.index];
+  commit({ type: "review", at: now(), wordId: id, result });
+  view = { ...view, index: view.index + 1, revealed: false, answer: undefined, known: view.known + (result === "known" ? 1 : 0) };
+  render();
+}
+
+async function askAi(id: string) {
+  const w = getStore().words[id];
+  if (!w || aiBusy.has(id)) return;
+  aiBusy.set(id, Date.now());
+  aiErrors.delete(id);
+  render();
+  tickTimers();
+  try {
+    const { moreContext } = await import("./ai.ts");
+    const ai = await moreContext(w);
+    aiBusy.delete(id);
+    commit({ type: "setAi", at: now(), wordId: id, ai });
+  } catch (e) {
+    aiErrors.set(id, (e as Error).message ?? String(e));
+  } finally {
+    aiBusy.delete(id);
+    render();
+  }
+}
+
+/** Updates the "12 s" counters in place, without redrawing the card you may be typing in. */
+let timer: number | undefined;
+function tickTimers() {
+  if (timer !== undefined) return;
+  timer = window.setInterval(() => {
+    if (aiBusy.size === 0) {
+      clearInterval(timer);
+      timer = undefined;
+      return;
+    }
+    for (const el of app.querySelectorAll<HTMLElement>("[data-ai-timer]")) {
+      const started = aiBusy.get(el.dataset.aiTimer!);
+      if (started) el.textContent = `${Math.round((Date.now() - started) / 1000)} s`;
+    }
+  }, 1000);
+}
+
+function savePolish(id: string, text: string) {
+  const w = getStore().words[id];
+  if (w && (w.myPolish ?? "") !== text.trim()) commit({ type: "setPolish", at: now(), wordId: id, text });
+}
+
+app.addEventListener("click", (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>("[data-act],[data-audio],[data-use-polish]");
+  if (!el) return;
+  if (el.dataset.audio !== undefined) return play(el.dataset.audio);
+  if (el.dataset.usePolish) {
+    const input = app.querySelector<HTMLInputElement>(`input[data-polish="${CSS.escape(el.dataset.id!)}"]`);
+    const current = input?.value.trim();
+    const text = current ? `${current}, ${el.dataset.usePolish}` : el.dataset.usePolish;
+    savePolish(el.dataset.id!, text);
+    return render();
+  }
+  const id = el.dataset.id;
+  switch (el.dataset.act) {
+    case "home": return go({ name: "home" });
+    case "settings": return go({ name: "settings", from: view.name === "home" || view.name === "settings" ? undefined : view });
+    case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
+    case "learnt": return go({ name: "learnt" });
+    case "list": return go({ name: "list", listId: id! });
+    case "review": return startReview(id);
+    case "reveal": return reveal();
+    case "mode": {
+      // Switch mode mid-review: same queue and position, the current card starts afresh.
+      reviewMode = el.dataset.mode as Mode;
+      localStorage.setItem("parrot.mode", reviewMode);
+      if (view.name === "review") view = { ...view, mode: reviewMode, revealed: false, answer: undefined };
+      return render();
+    }
+    case "known": return rate("known");
+    case "notyet": return rate("notyet");
+    case "ai": return void askAi(id!);
+    case "unlearn": return commit({ type: "unlearn", at: now(), wordId: id! });
+    case "delete": {
+      const w = getStore().words[id!];
+      if (w && confirm(`Delete “${w.headword}” (${w.definition.slice(0, 60)}…)?`)) commit({ type: "deleteWord", at: now(), wordId: id! });
+      return;
+    }
+    case "deletelist": {
+      const store = getStore();
+      const list = store.lists.find((l) => l.id === id);
+      if (!list) return;
+      const words = wordsInList(store, list.id);
+      const learnt = words.filter((w) => w.learntAt).length;
+      const msg =
+        `Delete the list “${list.name}”?\n\n` +
+        (words.length
+          ? `Its ${words.length} word${words.length === 1 ? "" : "s"}${learnt ? ` (including ${learnt} in the learnt pile)` : ""} will be deleted too, on all your devices. This can't be undone.`
+          : "It has no words.");
+      if (!confirm(msg)) return;
+      commit({ type: "deleteList", at: now(), listId: list.id });
+      return go({ name: "home" });
+    }
+    case "rename": {
+      const list = getStore().lists.find((l) => l.id === id);
+      const name = list && prompt("New name for the list", list.name)?.trim();
+      if (name) commit({ type: "renameList", at: now(), listId: id!, name });
+      return;
+    }
+    case "sync": return void sync(getSyncState().kind === "signedOut");
+    case "signin": return void sync(true);
+    case "signout":
+      signOut();
+      return go({ name: "home" });
+    case "savekey":
+      setApiKey(app.querySelector<HTMLInputElement>("#apikey")!.value);
+      // Straight back to the card you came from, where the AI button is now live.
+      if (view.name === "settings" && view.from) return go(view.from);
+      return alert("Saved on this device.");
+  }
+});
+
+app.addEventListener("change", (e) => {
+  const input = e.target as HTMLInputElement;
+  if (input.dataset.polish) savePolish(input.dataset.polish, input.value);
+  if (input.dataset.hint) {
+    const w = getStore().words[input.dataset.hint];
+    if (w && (w.myHint ?? "") !== input.value.trim()) commit({ type: "setHint", at: now(), wordId: w.id, text: input.value });
+  }
+  if (input.name === "mode") {
+    reviewMode = input.value as Mode;
+    localStorage.setItem("parrot.mode", reviewMode);
+    render();
+  }
+});
+
+app.addEventListener("keydown", (e) => {
+  const input = e.target as HTMLInputElement;
+  if ((input.dataset.polish || input.dataset.hint) && e.key === "Enter") input.blur();
+  if (input.classList.contains("answer") && e.key === "Enter") reveal();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (view.name !== "review" || (e.target as HTMLElement).tagName === "INPUT") return;
+  if (e.key === " ") {
+    e.preventDefault();
+    reveal();
+  } else if (e.key === "1") rate("notyet");
+  else if (e.key === "2") rate("known");
+});
+
+// Re-render after a Polish field loses focus, so the latest synced data shows.
+app.addEventListener("focusout", (e) => {
+  const d = (e.target as HTMLElement).dataset;
+  if (d?.polish || d?.hint) setTimeout(render, 0);
+});
+
+subscribe(render);
+render();
+void sync();
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register("./sw.js");
+}
+
+// Remember which words are unfolded, so a redraw (sync, AI answer) doesn't fold them.
+app.addEventListener(
+  "toggle",
+  (e) => {
+    const d = e.target as HTMLDetailsElement;
+    const id = d.dataset?.word;
+    if (!id) return;
+    if (d.open) openWords.add(id);
+    else openWords.delete(id);
+  },
+  true,
+);
