@@ -108,3 +108,14 @@ button.small { padding: 5px 14px; font-size: 14px; }
 .sort select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
 .lists-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .lists-head .sort { margin: 0; }
+.jot { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
+.jot input { flex: 1 1 180px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.jot input:focus { outline: 2px solid var(--green); outline-offset: 0; }
+.scratch { list-style: none; padding: 0; margin: 0; }
+.scratch li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.scratch li > div { flex: 1; min-width: 0; }
+.scratch .small { display: block; font-size: 12px; }
+a.button { display: inline-block; padding: 6px 12px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
+a.button.secondary { border: 1px solid var(--green); color: var(--green); }
+.piles { display: flex; gap: 18px; flex-wrap: wrap; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--green); color: #fff; font-size: 15px; box-shadow: 0 4px 16px rgba(0,0,0,.2); z-index: 50; }

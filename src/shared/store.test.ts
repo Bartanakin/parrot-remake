@@ -78,3 +78,21 @@ test("a saved word can be moved into a brand-new list", () => {
   applyOps(store, [{ type: "moveWord", at: "2026-01-02T00:00:00Z", wordId: "a", listName: "Idioms" }]);
   assert.equal(store.lists.find((l) => l.id === store.words.a.listId)?.name, "Idioms");
 });
+
+test("scratch words can be added and removed, and saving the word ticks it off", () => {
+  const store = emptyStore();
+  const at = "2026-01-01T00:00:00Z";
+  applyOps(store, [
+    { type: "addScratch", at, item: { id: "s1", text: " Run ", addedAt: at } },
+    { type: "addScratch", at, item: { id: "s2", text: "take after", note: "heard at work", addedAt: at } },
+    { type: "addScratch", at, item: { id: "s3", text: "gist", addedAt: at } },
+    { type: "removeScratch", at, id: "s3" },
+  ]);
+  assert.deepEqual(Object.keys(store.scratch!).sort(), ["s1", "s2"]);
+  assert.equal(store.scratch!.s1.text, "Run");
+  applyOps(store, [add("run")]);
+  assert.deepEqual(Object.keys(store.scratch!), ["s2"]);
+  // Replaying is safe.
+  applyOps(store, [{ type: "removeScratch", at, id: "s3" }]);
+  assert.deepEqual(Object.keys(store.scratch!), ["s2"]);
+});

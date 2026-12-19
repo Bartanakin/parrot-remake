@@ -1,5 +1,5 @@
 import "./style.css";
-import { activeWords, learntWords, shuffle, wordsInList } from "../shared/store.ts";
+import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
 import type { Word, WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
@@ -10,6 +10,7 @@ type View =
   | { name: "home" }
   | { name: "review"; listId?: string; mode: Mode; queue: string[]; index: number; revealed: boolean; known: number; answer?: string }
   | { name: "learnt" }
+  | { name: "scratch" }
   | { name: "list"; listId: string }
   | { name: "settings"; from?: View };
 
@@ -73,6 +74,15 @@ const aiErrors = new Map<string, string>();
 const openWords = new Set<string>();
 
 const now = () => new Date().toISOString();
+
+function toast(message: string) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.setAttribute("role", "status");
+  el.textContent = message;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 2500);
+}
 const esc = (s: string | undefined) =>
   (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -188,6 +198,7 @@ function home(): string {
   <main>
     ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
     ${signedOut ? `<div class="panel"><p>Sign in with Google to load your words from Google Drive.</p><button data-act="signin">Sign in with Google</button></div>` : ""}
+    ${jotForm()}
     <div class="panel start">
       <h3>Review</h3>
       <p>${activeWords(store).length} words to review, ${learnt} learnt.</p>
@@ -217,7 +228,8 @@ function home(): string {
         })
         .join("")}
     </ul>
-    <p><button class="link" data-act="learnt">📦 Learnt pile (${learnt})</button></p>
+    <p class="piles"><button class="link" data-act="scratch">📝 Scratch list (${scratchItems(store).length})</button>
+       <button class="link" data-act="learnt">📦 Learnt pile (${learnt})</button></p>
   </main>`;
 }
 
@@ -326,6 +338,39 @@ function learntView(): string {
     ${wordRows(words, true)}</main>`;
 }
 
+/** Jot a word down now (e.g. on the phone), look it up properly later. */
+function jotForm(): string {
+  return `<form class="jot" data-form="jot">
+    <input name="text" data-keep="1" autocomplete="off" autocapitalize="off" placeholder="📝 Jot down a word for later" aria-label="Word or phrase to look up later" />
+    <button type="submit" class="secondary">Add</button>
+  </form>`;
+}
+
+const cambridgeSearch = (text: string) =>
+  `https://dictionary.cambridge.org/search/direct/?datasetsearch=english&q=${encodeURIComponent(text)}`;
+
+function scratchView(): string {
+  const items = scratchItems(getStore());
+  return `${header("Scratch list")}<main>
+    <p class="muted">Words to look up when you have time. Open one on Cambridge and save it with the Parrot extension: it leaves this list by itself.</p>
+    <form class="jot" data-form="jot">
+      <input name="text" data-keep="1" autocomplete="off" autocapitalize="off" placeholder="Word or phrase" aria-label="Word or phrase" />
+      <input name="note" data-keep="1" autocomplete="off" placeholder="Note (optional), e.g. where you saw it" aria-label="Note" />
+      <button type="submit" class="secondary">Add</button>
+    </form>
+    ${items.length ? "" : `<p class="muted">Nothing here yet.</p>`}
+    <ul class="scratch">${items
+      .map(
+        (i) => `<li>
+          <div><b>${esc(i.text)}</b>${i.note ? `<span class="muted"> — ${esc(i.note)}</span>` : ""}
+            <span class="muted small">${new Date(i.addedAt).toLocaleDateString()}</span></div>
+          <a class="button secondary" href="${esc(cambridgeSearch(i.text))}" target="_blank" rel="noopener">Cambridge ↗</a>
+          <button class="link danger" data-act="unscratch" data-id="${esc(i.id)}" title="Remove from the scratch list">✕</button>
+        </li>`,
+      )
+      .join("")}</ul></main>`;
+}
+
 function settings(from?: View): string {
   const s = getSyncState();
   return `${header("Settings")}<main>
@@ -347,13 +392,14 @@ function settings(from?: View): string {
 
 function render() {
   const focused = (document.activeElement as HTMLElement | null)?.dataset;
-  const focusedPolish = focused?.polish ?? focused?.hint;
+  const focusedPolish = focused?.polish ?? focused?.hint ?? (focused?.keep && (document.activeElement as HTMLInputElement).value ? "typing" : undefined);
   if (focusedPolish) return; // don't wipe what is being typed
   app.innerHTML =
     view.name === "home" ? home()
     : view.name === "review" ? review(view)
     : view.name === "list" ? listView(view.listId)
     : view.name === "learnt" ? learntView()
+    : view.name === "scratch" ? scratchView()
     : settings(view.from);
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
 }
@@ -441,6 +487,8 @@ app.addEventListener("click", (e) => {
     case "settings": return go({ name: "settings", from: view.name === "home" || view.name === "settings" ? undefined : view });
     case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
     case "learnt": return go({ name: "learnt" });
+    case "scratch": return go({ name: "scratch" });
+    case "unscratch": return commit({ type: "removeScratch", at: now(), id: id! });
     case "list": return go({ name: "list", listId: id! });
     case "review": return startReview(id);
     case "reveal": return reveal();
@@ -559,3 +607,18 @@ app.addEventListener(
   },
   true,
 );
+
+app.addEventListener("submit", (e) => {
+  const form = e.target as HTMLFormElement;
+  if (form.dataset.form !== "jot") return;
+  e.preventDefault();
+  const data = new FormData(form);
+  const text = String(data.get("text") ?? "").trim();
+  if (!text) return;
+  const note = String(data.get("note") ?? "").trim() || undefined;
+  const at = now();
+  (document.activeElement as HTMLElement | null)?.blur();
+  form.reset();
+  commit({ type: "addScratch", at, item: { id: crypto.randomUUID(), text, note, addedAt: at } });
+  if (view.name === "home") toast(`“${text}” is on your scratch list`);
+});

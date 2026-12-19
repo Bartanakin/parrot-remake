@@ -55,11 +55,21 @@ export interface WordList {
   createdAt: string;
 }
 
+/** A word jotted down to look up later (e.g. on the phone), before it becomes a real card. */
+export interface ScratchItem {
+  id: string;
+  text: string;
+  note?: string;
+  addedAt: string;
+}
+
 export interface Store {
   version: 1;
   updatedAt: string;
   lists: WordList[];
   words: Record<string, Word>;
+  /** Missing in files written before the scratch list existed. */
+  scratch?: Record<string, ScratchItem>;
 }
 
 /** What the extension scrapes from a Cambridge page, before it joins a list. */
@@ -79,6 +89,8 @@ export type Op =
   | { type: "setAi"; at: string; wordId: string; ai: AiContext }
   | { type: "setPolish"; at: string; wordId: string; text: string }
   | { type: "setHint"; at: string; wordId: string; text: string }
+  | { type: "addScratch"; at: string; item: ScratchItem }
+  | { type: "removeScratch"; at: string; id: string }
   | { type: "renameList"; at: string; listId: string; name: string }
   /** Removes the list and every word in it (learnt ones too). */
   | { type: "deleteList"; at: string; listId: string };

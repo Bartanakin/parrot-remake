@@ -36,11 +36,24 @@ function pickList(store: Store, at: string, listName?: string, listId?: string):
   return createList(store, `List ${store.lists.length + 1}`, at);
 }
 
+const normalise = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Saving a word ticks it off the scratch list. */
+function clearScratch(store: Store, headword: string) {
+  if (!store.scratch) return;
+  const key = normalise(headword);
+  for (const item of Object.values(store.scratch)) if (normalise(item.text) === key) delete store.scratch[item.id];
+}
+
+export const scratchItems = (store: Store) =>
+  Object.values(store.scratch ?? {}).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+
 /** Applies one operation in place. Operations are safe to replay. */
 export function applyOp(store: Store, op: Op): void {
   const word = "wordId" in op ? store.words[op.wordId] : undefined;
   switch (op.type) {
     case "addWord": {
+      clearScratch(store, op.word.headword);
       const existing = store.words[op.word.id];
       if (existing) {
         // Refresh dictionary data but keep progress and list.
@@ -91,6 +104,13 @@ export function applyOp(store: Store, op: Op): void {
       if (op.text.trim()) word.myPolish = op.text.trim();
       else delete word.myPolish;
       word.updatedAt = op.at;
+      break;
+    case "addScratch":
+      store.scratch ??= {};
+      if (op.item.text.trim()) store.scratch[op.item.id] = { ...op.item, text: op.item.text.trim() };
+      break;
+    case "removeScratch":
+      if (store.scratch) delete store.scratch[op.id];
       break;
     case "setHint":
       if (!word) break;
