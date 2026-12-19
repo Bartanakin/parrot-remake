@@ -1,6 +1,6 @@
 import "./style.css";
 import { activeWords, learntWords, shuffle, wordsInList } from "../shared/store.ts";
-import type { Word } from "../shared/types.ts";
+import type { Word, WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
@@ -20,6 +20,49 @@ const MODES: { id: Mode; icon: string; label: string; hint: string }[] = [
 ];
 /** Remembered between visits, and kept when the screen redraws. */
 let reviewMode: Mode = (localStorage.getItem("parrot.mode") as Mode | null) ?? "flip";
+
+const WORD_SORTS = {
+  az: "A → Z",
+  za: "Z → A",
+  newest: "Newest first",
+  oldest: "Oldest first",
+  level: "Level (A1 → C2)",
+  hardest: "Hardest first",
+} as const;
+const LIST_SORTS = { newest: "Newest first", oldest: "Oldest first", name: "Name", todo: "Most to review" } as const;
+type WordSort = keyof typeof WORD_SORTS;
+type ListSort = keyof typeof LIST_SORTS;
+let wordSort = (localStorage.getItem("parrot.sort") as WordSort | null) ?? "az";
+let listSort = (localStorage.getItem("parrot.listSort") as ListSort | null) ?? "newest";
+if (!(wordSort in WORD_SORTS)) wordSort = "az";
+if (!(listSort in LIST_SORTS)) listSort = "newest";
+
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const levelRank = (w: Word) => {
+  const i = LEVELS.indexOf((w.level ?? "").toUpperCase());
+  return i < 0 ? LEVELS.length : i; // no level: last
+};
+/** "Not yet" answers minus "I know it" answers: the words you struggle with most come first. */
+const difficulty = (w: Word) => w.reviews.reduce((n, r) => n + (r.result === "notyet" ? 1 : -1), 0);
+
+function sortWords(words: Word[]): Word[] {
+  const az = (a: Word, b: Word) => a.headword.localeCompare(b.headword);
+  const by: Record<WordSort, (a: Word, b: Word) => number> = {
+    az,
+    za: (a, b) => -az(a, b),
+    newest: (a, b) => b.addedAt.localeCompare(a.addedAt) || az(a, b),
+    oldest: (a, b) => a.addedAt.localeCompare(b.addedAt) || az(a, b),
+    level: (a, b) => levelRank(a) - levelRank(b) || az(a, b),
+    hardest: (a, b) => difficulty(b) - difficulty(a) || az(a, b),
+  };
+  return [...words].sort(by[wordSort]);
+}
+
+function sortMenu(kind: "word" | "list", options: Record<string, string>, current: string): string {
+  return `<label class="sort">Sort <select data-sort="${kind}">${Object.entries(options)
+    .map(([k, label]) => `<option value="${k}" ${k === current ? "selected" : ""}>${label}</option>`)
+    .join("")}</select></label>`;
+}
 
 const app = document.getElementById("app")!;
 let view: View = { name: "home" };
@@ -140,7 +183,7 @@ function home(): string {
   const store = getStore();
   const learnt = learntWords(store).length;
   const signedOut = getSyncState().kind === "signedOut";
-  const lists = [...store.lists].reverse();
+  const lists = store.lists;
   return `${header("", false)}
   <main>
     ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
@@ -159,10 +202,10 @@ function home(): string {
       </div>
       <button data-act="review" ${activeWords(store).length ? "" : "disabled"}>Shuffle all lists</button>
     </div>
-    <h3>Lists</h3>
+    <div class="lists-head"><h3>Lists</h3>${lists.length > 1 ? sortMenu("list", LIST_SORTS, listSort) : ""}</div>
     ${lists.length ? "" : `<p class="muted">No words yet. Save some from Cambridge Dictionary with the Firefox extension.</p>`}
     <ul class="lists">
-      ${lists
+      ${sortLists(store, lists)
         .map((l) => {
           const all = wordsInList(store, l.id);
           const todo = all.filter((w) => !w.learntAt).length;
@@ -237,6 +280,20 @@ function review(v: Extract<View, { name: "review" }>): string {
   </main>`;
 }
 
+function sortLists(store: ReturnType<typeof getStore>, lists: WordList[]): WordList[] {
+  const todo = (l: WordList) => wordsInList(store, l.id).filter((w) => !w.learntAt).length;
+  const name = (a: WordList, b: WordList) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  const order = new Map(store.lists.map((l, i) => [l.id, i]));
+  const created = (a: WordList, b: WordList) => a.createdAt.localeCompare(b.createdAt) || order.get(a.id)! - order.get(b.id)!;
+  const by: Record<ListSort, (a: WordList, b: WordList) => number> = {
+    newest: (a, b) => created(b, a),
+    oldest: created,
+    name,
+    todo: (a, b) => todo(b) - todo(a) || name(a, b),
+  };
+  return [...lists].sort(by[listSort]);
+}
+
 function wordRows(words: Word[], learnt: boolean): string {
   return `<ul class="words">${words
     .map(
@@ -253,17 +310,19 @@ function listView(listId: string): string {
   const store = getStore();
   const list = store.lists.find((l) => l.id === listId);
   if (!list) return home();
-  const words = wordsInList(store, listId).sort((a, b) => a.headword.localeCompare(b.headword));
+  const words = sortWords(wordsInList(store, listId));
   return `${header(list.name)}<main>
     <p><button class="link" data-act="rename" data-id="${esc(listId)}">Rename list</button>
        <button class="link danger" data-act="deletelist" data-id="${esc(listId)}">Delete list</button></p>
+    ${words.length > 1 ? sortMenu("word", WORD_SORTS, wordSort) : ""}
     ${wordRows(words, false)}</main>`;
 }
 
 function learntView(): string {
-  const words = learntWords(getStore());
+  const words = sortWords(learntWords(getStore()));
   return `${header("Learnt pile")}<main>
     ${words.length ? "" : `<p class="muted">Words you mark “I know it” land here.</p>`}
+    ${words.length > 1 ? sortMenu("word", WORD_SORTS, wordSort) : ""}
     ${wordRows(words, true)}</main>`;
 }
 
@@ -437,6 +496,16 @@ app.addEventListener("click", (e) => {
 
 app.addEventListener("change", (e) => {
   const input = e.target as HTMLInputElement;
+  if (input.dataset.sort === "word") {
+    wordSort = input.value as WordSort;
+    localStorage.setItem("parrot.sort", wordSort);
+    return render();
+  }
+  if (input.dataset.sort === "list") {
+    listSort = input.value as ListSort;
+    localStorage.setItem("parrot.listSort", listSort);
+    return render();
+  }
   if (input.dataset.polish) savePolish(input.dataset.polish, input.value);
   if (input.dataset.hint) {
     const w = getStore().words[input.dataset.hint];
