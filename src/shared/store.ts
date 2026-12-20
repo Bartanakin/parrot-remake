@@ -105,6 +105,24 @@ export function applyOp(store: Store, op: Op): void {
       else delete word.myPolish;
       word.updatedAt = op.at;
       break;
+    case "setContext":
+      if (!word) break;
+      if (op.text.trim()) word.myContext = op.text.trim();
+      else delete word.myContext;
+      word.updatedAt = op.at;
+      break;
+    case "addPhoto":
+      if (!word) break;
+      word.photos ??= [];
+      if (!word.photos.some((p) => p.id === op.photo.id)) word.photos.push(op.photo);
+      word.updatedAt = op.at;
+      break;
+    case "removePhoto":
+      if (!word?.photos) break;
+      word.photos = word.photos.filter((p) => p.id !== op.photoId);
+      if (!word.photos.length) delete word.photos;
+      word.updatedAt = op.at;
+      break;
     case "addScratch":
       store.scratch ??= {};
       if (op.item.text.trim()) store.scratch[op.item.id] = { ...op.item, text: op.item.text.trim() };

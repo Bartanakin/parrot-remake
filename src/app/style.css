@@ -119,3 +119,17 @@ a.button { display: inline-block; padding: 6px 12px; border-radius: 8px; text-de
 a.button.secondary { border: 1px solid var(--green); color: var(--green); }
 .piles { display: flex; gap: 18px; flex-wrap: wrap; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--green); color: #fff; font-size: 15px; box-shadow: 0 4px 16px rgba(0,0,0,.2); z-index: 50; }
+.my-context { margin: 14px 0; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--line); }
+.my-context h4 { margin: 0 0 8px; }
+.my-context textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; resize: vertical; }
+.my-context textarea:focus { outline: 2px solid var(--green); outline-offset: 0; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+.photos figure { position: relative; margin: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--line); }
+.photos img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+.photos img.loading { opacity: 0; }
+.photos img.broken { opacity: 0.4; font-size: 11px; }
+.photo-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 13px; line-height: 26px; cursor: pointer; }
+label.button { display: inline-block; margin-top: 8px; padding: 7px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+label.button.secondary { border: 1px solid var(--green); color: var(--green); }
+.photo-full { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
+.photo-full img { max-width: 96vw; max-height: 92vh; border-radius: 6px; }

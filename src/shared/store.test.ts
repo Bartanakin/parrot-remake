@@ -96,3 +96,25 @@ test("scratch words can be added and removed, and saving the word ticks it off",
   applyOps(store, [{ type: "removeScratch", at, id: "s3" }]);
   assert.deepEqual(Object.keys(store.scratch!), ["s2"]);
 });
+
+test("your own context and photos are kept per word, and survive a refresh from Cambridge", () => {
+  const at = "2026-01-02T00:00:00Z";
+  const store = applyOps(emptyStore(), [add("run")]);
+  applyOps(store, [
+    { type: "setContext", at, wordId: "run", text: " my boss said it in a meeting " },
+    { type: "addPhoto", at, wordId: "run", photo: { id: "p1", addedAt: at } },
+    { type: "addPhoto", at, wordId: "run", photo: { id: "p1", addedAt: at } },
+    { type: "addPhoto", at, wordId: "run", photo: { id: "p2", addedAt: at } },
+  ]);
+  assert.equal(store.words.run.myContext, "my boss said it in a meeting");
+  assert.deepEqual(store.words.run.photos!.map((p) => p.id), ["p1", "p2"]);
+  applyOps(store, [add("run", "2026-01-03T00:00:00Z")]); // saved again from Cambridge
+  assert.equal(store.words.run.photos!.length, 2);
+  applyOps(store, [
+    { type: "removePhoto", at, wordId: "run", photoId: "p1" },
+    { type: "removePhoto", at, wordId: "run", photoId: "p2" },
+    { type: "setContext", at, wordId: "run", text: "" },
+  ]);
+  assert.equal(store.words.run.photos, undefined);
+  assert.equal(store.words.run.myContext, undefined);
+});

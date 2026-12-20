@@ -14,7 +14,7 @@ const PENDING_KEY = "parrot.pending";
 export type SyncState = { kind: "idle" | "syncing" | "offline" | "signedOut" | "error"; message?: string; at?: string };
 
 /** Development only: #demo shows sample words and never touches your real data or Google Drive. */
-const demo = import.meta.env.DEV && location.hash === "#demo";
+export const demo = import.meta.env.DEV && location.hash === "#demo";
 
 let store: Store = demo
   ? (await import("./demo.ts")).demoStore()
@@ -97,3 +97,8 @@ window.addEventListener("online", () => void sync());
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void sync();
 });
+
+/** A Drive token for photo uploads and downloads; asks Google again if the old one expired. */
+export async function driveToken(): Promise<string> {
+  return cachedToken() ?? (await requestToken(""));
+}

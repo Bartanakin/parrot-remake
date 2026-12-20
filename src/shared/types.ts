@@ -40,6 +40,10 @@ export interface Word {
   myPolish?: string;
   /** Your own clue, shown on the front of a flip card so you know which meaning is meant. */
   myHint?: string;
+  /** Where you met the word: a situation, a sentence you heard, anything that helps it stick. */
+  myContext?: string;
+  /** Your photos for this word. The images are separate files in Drive's app folder. */
+  photos?: Photo[];
   url: string;
   listId: string;
   addedAt: string;
@@ -47,6 +51,12 @@ export interface Word {
   learntAt?: string;
   reviews: Review[];
   ai?: AiContext;
+}
+
+export interface Photo {
+  /** Google Drive file id of the image. */
+  id: string;
+  addedAt: string;
 }
 
 export interface WordList {
@@ -73,7 +83,7 @@ export interface Store {
 }
 
 /** What the extension scrapes from a Cambridge page, before it joins a list. */
-export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint">;
+export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint" | "myContext" | "photos">;
 
 /**
  * Every change is an operation. Devices queue operations and replay them on top of the
@@ -89,6 +99,9 @@ export type Op =
   | { type: "setAi"; at: string; wordId: string; ai: AiContext }
   | { type: "setPolish"; at: string; wordId: string; text: string }
   | { type: "setHint"; at: string; wordId: string; text: string }
+  | { type: "setContext"; at: string; wordId: string; text: string }
+  | { type: "addPhoto"; at: string; wordId: string; photo: Photo }
+  | { type: "removePhoto"; at: string; wordId: string; photoId: string }
   | { type: "addScratch"; at: string; item: ScratchItem }
   | { type: "removeScratch"; at: string; id: string }
   | { type: "renameList"; at: string; listId: string; name: string }

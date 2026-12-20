@@ -4,6 +4,7 @@ import type { Word, WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
+import { addPhotos, forgetPhotoFiles, photoUrl, removePhoto } from "./photos.ts";
 
 type Mode = "flip" | "listen" | "gap";
 type View =
@@ -143,6 +144,47 @@ function aiLoading(id: string): string {
   </div>`;
 }
 
+const photoBusy = new Set<string>();
+const photoErrors = new Map<string, string>();
+
+/** Your own context: where you met the word, and photos. */
+function myContext(w: Word): string {
+  const photos = w.photos ?? [];
+  return `<section class="my-context">
+    <h4>📍 My context</h4>
+    <textarea data-context="${esc(w.id)}" rows="2" placeholder="Where did you meet this word? A situation, a sentence you heard…">${esc(w.myContext)}</textarea>
+    ${photos.length ? `<div class="photos">${photos
+      .map(
+        (ph) => `<figure><img data-photo-id="${esc(ph.id)}" alt="Your photo for ${esc(w.headword)}" />
+          <button class="photo-x" data-act="rmphoto" data-id="${esc(w.id)}" data-photo="${esc(ph.id)}" title="Remove this photo" aria-label="Remove this photo">✕</button></figure>`,
+      )
+      .join("")}</div>` : ""}
+    ${photoErrors.has(w.id) ? `<p class="error-box">⚠ ${esc(photoErrors.get(w.id))}</p>` : ""}
+    ${
+      photoBusy.has(w.id)
+        ? `<p class="muted"><span class="spinner"></span> Saving photo to Google Drive…</p>`
+        : `<label class="button secondary add-photo">📷 Add photo<input type="file" accept="image/*" multiple data-photo-for="${esc(w.id)}" hidden /></label>`
+    }
+  </section>`;
+}
+
+/** Fills in photo <img>s after a render (they load from the cache or Google Drive). */
+function showPhotos() {
+  for (const img of app.querySelectorAll<HTMLImageElement>("img[data-photo-id]:not([src])")) {
+    img.classList.add("loading");
+    photoUrl(img.dataset.photoId!)
+      .then((url) => {
+        img.src = url;
+        img.classList.remove("loading");
+      })
+      .catch(() => {
+        img.classList.remove("loading");
+        img.classList.add("broken");
+        img.alt = "Photo couldn't load (offline or signed out)";
+      });
+  }
+}
+
 function cardBack(w: Word): string {
   const ai = w.ai;
   const busy = aiBusy.has(w.id);
@@ -182,6 +224,7 @@ function cardBack(w: Word): string {
     <label class="polish">🇵🇱 <input data-polish="${esc(w.id)}" value="${esc(w.myPolish)}" placeholder="Your Polish translation" /></label>
     <label class="polish" title="Shown on the front of the flip card">💬 <input data-hint="${esc(w.id)}" value="${esc(w.myHint)}" placeholder="Your hint for the front of the card${w.guideword ? `, e.g. ${esc(w.guideword.toLowerCase())}` : ""}" /></label>
     ${hints.length ? `<p class="hint">Cambridge suggests: ${hints.map((h) => `<button class="chip" data-use-polish="${esc(h)}" data-id="${esc(w.id)}">${esc(h)}</button>`).join(" ")}</p>` : ""}
+    ${myContext(w)}
     ${aiErrors.has(w.id) ? `<p class="error-box">⚠ ${esc(aiErrors.get(w.id))}</p>` : ""}
     ${aiPart}
     <p><a href="${esc(w.url)}" target="_blank" rel="noopener">Open in Cambridge Dictionary ↗</a></p>`;
@@ -392,7 +435,7 @@ function settings(from?: View): string {
 
 function render() {
   const focused = (document.activeElement as HTMLElement | null)?.dataset;
-  const focusedPolish = focused?.polish ?? focused?.hint ?? (focused?.keep && (document.activeElement as HTMLInputElement).value ? "typing" : undefined);
+  const focusedPolish = focused?.polish ?? focused?.hint ?? focused?.context ?? (focused?.keep && (document.activeElement as HTMLInputElement).value ? "typing" : undefined);
   if (focusedPolish) return; // don't wipe what is being typed
   app.innerHTML =
     view.name === "home" ? home()
@@ -402,6 +445,7 @@ function render() {
     : view.name === "scratch" ? scratchView()
     : settings(view.from);
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
+  showPhotos();
 }
 
 /* ---------------- actions ---------------- */
@@ -496,6 +540,9 @@ app.addEventListener("click", (e) => {
     case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
     case "learnt": return go({ name: "learnt" });
     case "scratch": return go({ name: "scratch" });
+    case "rmphoto":
+      if (confirm("Remove this photo?")) removePhoto(id!, el.dataset.photo!);
+      return;
     case "unscratch": return commit({ type: "removeScratch", at: now(), id: id! });
     case "list": return go({ name: "list", listId: id! });
     case "review": return startReview(id);
@@ -513,7 +560,10 @@ app.addEventListener("click", (e) => {
     case "unlearn": return commit({ type: "unlearn", at: now(), wordId: id! });
     case "delete": {
       const w = getStore().words[id!];
-      if (w && confirm(`Delete “${w.headword}” (${w.definition.slice(0, 60)}…)?`)) commit({ type: "deleteWord", at: now(), wordId: id! });
+      if (w && confirm(`Delete “${w.headword}” (${w.definition.slice(0, 60)}…)?`)) {
+        commit({ type: "deleteWord", at: now(), wordId: id! });
+        forgetPhotoFiles((w.photos ?? []).map((p) => p.id));
+      }
       return;
     }
     case "deletelist": {
@@ -529,6 +579,7 @@ app.addEventListener("click", (e) => {
           : "It has no words.");
       if (!confirm(msg)) return;
       commit({ type: "deleteList", at: now(), listId: list.id });
+      forgetPhotoFiles(words.flatMap((w) => (w.photos ?? []).map((p) => p.id)));
       return go({ name: "home" });
     }
     case "rename": {
@@ -555,6 +606,24 @@ app.addEventListener("click", (e) => {
 
 app.addEventListener("change", (e) => {
   const input = e.target as HTMLInputElement;
+  if (input.dataset.context) {
+    const w = getStore().words[input.dataset.context];
+    if (w && (w.myContext ?? "") !== input.value.trim()) commit({ type: "setContext", at: now(), wordId: w.id, text: input.value });
+  }
+  if (input.dataset.photoFor && input.files?.length) {
+    const wordId = input.dataset.photoFor;
+    const files = [...input.files];
+    photoBusy.add(wordId);
+    photoErrors.delete(wordId);
+    render();
+    void addPhotos(wordId, files)
+      .catch((e) => photoErrors.set(wordId, (e as Error).message))
+      .finally(() => {
+        photoBusy.delete(wordId);
+        render();
+      });
+    return;
+  }
   if (input.dataset.sort === "word") {
     wordSort = input.value as WordSort;
     localStorage.setItem("parrot.sort", wordSort);
@@ -584,7 +653,7 @@ app.addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (view.name !== "review" || (e.target as HTMLElement).tagName === "INPUT") return;
+  if (view.name !== "review" || ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) return;
   if (e.key === " ") {
     e.preventDefault();
     reveal();
@@ -595,7 +664,7 @@ document.addEventListener("keydown", (e) => {
 // Re-render after a Polish field loses focus, so the latest synced data shows.
 app.addEventListener("focusout", (e) => {
   const d = (e.target as HTMLElement).dataset;
-  if (d?.polish || d?.hint) setTimeout(render, 0);
+  if (d?.polish || d?.hint || d?.context) setTimeout(render, 0);
 });
 
 subscribe(render);
@@ -632,4 +701,22 @@ app.addEventListener("submit", (e) => {
   form.reset();
   commit({ type: "addScratch", at, item: { id: crypto.randomUUID(), text, note, addedAt: at } });
   if (view.name === "home") toast(`“${text}” is on your scratch list`);
+});
+
+// Tap a photo to see it full size; tap again (or Esc) to close.
+app.addEventListener("click", (e) => {
+  const img = (e.target as HTMLElement).closest<HTMLImageElement>(".photos img[src]");
+  if (!img) return;
+  const full = document.createElement("div");
+  full.className = "photo-full";
+  full.innerHTML = `<img alt="" />`;
+  full.querySelector("img")!.src = img.src;
+  const close = () => {
+    full.remove();
+    document.removeEventListener("keydown", onKey);
+  };
+  const onKey = (k: KeyboardEvent) => k.key === "Escape" && close();
+  full.addEventListener("click", close);
+  document.addEventListener("keydown", onKey);
+  document.body.append(full);
 });

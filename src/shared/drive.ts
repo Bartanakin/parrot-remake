@@ -63,3 +63,36 @@ export async function syncOps(token: string, ops: Op[]): Promise<Store> {
   await uploadStore(token, store, fileId);
   return store;
 }
+
+/* ---------- Photos: one file each in the app folder, so the words file stays small ---------- */
+
+export async function uploadPhoto(token: string, image: Blob, name: string): Promise<string> {
+  // Drive's multipart upload: a JSON metadata part, then the image bytes (multipart/related).
+  const boundary = "parrot" + Math.random().toString(36).slice(2);
+  const meta = JSON.stringify({ name, parents: ["appDataFolder"] });
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n`,
+    `--${boundary}\r\nContent-Type: ${image.type || "image/jpeg"}\r\n\r\n`,
+    image,
+    `\r\n--${boundary}--`,
+  ]);
+  const res = await call(token, "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+    method: "POST",
+    headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+    body,
+  });
+  return ((await res.json()) as { id: string }).id;
+}
+
+export async function downloadPhoto(token: string, fileId: string): Promise<Blob> {
+  const res = await call(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+  return res.blob();
+}
+
+export async function deleteDriveFile(token: string, fileId: string): Promise<void> {
+  try {
+    await call(token, `https://www.googleapis.com/drive/v3/files/${fileId}`, { method: "DELETE" });
+  } catch (e) {
+    if (!String((e as Error).message).includes(" 404")) throw e; // already gone is fine
+  }
+}
