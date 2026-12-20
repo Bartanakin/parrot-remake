@@ -150,7 +150,7 @@ const photoErrors = new Map<string, string>();
 /** Your own context: where you met the word, and photos. */
 function myContext(w: Word): string {
   const photos = w.photos ?? [];
-  return `<section class="my-context">
+  return `<section class="my-context" data-context-for="${esc(w.id)}">
     <h4>📍 My context</h4>
     <textarea data-context="${esc(w.id)}" rows="2" placeholder="Where did you meet this word? A situation, a sentence you heard…">${esc(w.myContext)}</textarea>
     ${photos.length ? `<div class="photos">${photos
@@ -163,9 +163,63 @@ function myContext(w: Word): string {
     ${
       photoBusy.has(w.id)
         ? `<p class="muted"><span class="spinner"></span> Saving photo to Google Drive…</p>`
-        : `<label class="button secondary add-photo">📷 Add photo<input type="file" accept="image/*" multiple data-photo-for="${esc(w.id)}" hidden /></label>`
+        : `<div class="photo-buttons">
+            <label class="button secondary add-photo">📷 Add photo<input type="file" accept="image/*" multiple data-photo-for="${esc(w.id)}" hidden /></label>
+            ${canReadClipboard ? `<button class="secondary" data-act="pastephoto" data-id="${esc(w.id)}">📋 Paste image</button>` : ""}
+            <small class="muted">or press Ctrl+V here</small>
+          </div>`
     }
   </section>`;
+}
+
+const canReadClipboard = typeof navigator.clipboard?.read === "function";
+
+function startPhotos(wordId: string, files: File[]) {
+  if (!files.length || photoBusy.has(wordId)) return;
+  // Leave the note box first (this saves the note), so the screen can show the new photo.
+  (document.activeElement as HTMLElement | null)?.blur();
+  photoBusy.add(wordId);
+  photoErrors.delete(wordId);
+  render();
+  void addPhotos(wordId, files)
+    .catch((e) => photoErrors.set(wordId, (e as Error).message))
+    .finally(() => {
+      photoBusy.delete(wordId);
+      render();
+    });
+}
+
+/** The 📋 button: read images from the clipboard (the browser may ask for permission). */
+async function pasteFromClipboard(wordId: string) {
+  try {
+    const files: File[] = [];
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith("image/"));
+      if (type) files.push(new File([await item.getType(type)], `pasted.${type.split("/")[1]}`, { type }));
+    }
+    if (!files.length) throw new Error("There's no image on the clipboard. Copy a picture first (e.g. right-click → Copy image).");
+    startPhotos(wordId, files);
+  } catch (e) {
+    const err = e as Error;
+    photoErrors.set(
+      wordId,
+      err.name === "NotAllowedError"
+        ? "The browser didn't allow reading the clipboard. Press Ctrl+V (or long-press → Paste on the phone) in the note box instead."
+        : err.message,
+    );
+    render();
+  }
+}
+
+/** Which word a Ctrl+V is meant for: the context box you're in, else the card or the only open word. */
+function pasteTarget(target: EventTarget | null): string | undefined {
+  const el = target instanceof Element ? target : null;
+  const inSection = el?.closest<HTMLElement>("[data-context-for]")?.dataset.contextFor;
+  if (inSection) return inSection;
+  const inWord = el?.closest<HTMLElement>("details[data-word]")?.dataset.word;
+  if (inWord) return inWord;
+  const sections = app.querySelectorAll<HTMLElement>("details[open] [data-context-for], .card [data-context-for]");
+  return sections.length === 1 ? sections[0].dataset.contextFor : undefined;
 }
 
 /** Fills in photo <img>s after a render (they load from the cache or Google Drive). */
@@ -540,6 +594,8 @@ app.addEventListener("click", (e) => {
     case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
     case "learnt": return go({ name: "learnt" });
     case "scratch": return go({ name: "scratch" });
+    case "pastephoto":
+      return void pasteFromClipboard(id!);
     case "rmphoto":
       if (confirm("Remove this photo?")) removePhoto(id!, el.dataset.photo!);
       return;
@@ -610,20 +666,7 @@ app.addEventListener("change", (e) => {
     const w = getStore().words[input.dataset.context];
     if (w && (w.myContext ?? "") !== input.value.trim()) commit({ type: "setContext", at: now(), wordId: w.id, text: input.value });
   }
-  if (input.dataset.photoFor && input.files?.length) {
-    const wordId = input.dataset.photoFor;
-    const files = [...input.files];
-    photoBusy.add(wordId);
-    photoErrors.delete(wordId);
-    render();
-    void addPhotos(wordId, files)
-      .catch((e) => photoErrors.set(wordId, (e as Error).message))
-      .finally(() => {
-        photoBusy.delete(wordId);
-        render();
-      });
-    return;
-  }
+  if (input.dataset.photoFor && input.files?.length) return startPhotos(input.dataset.photoFor, [...input.files]);
   if (input.dataset.sort === "word") {
     wordSort = input.value as WordSort;
     localStorage.setItem("parrot.sort", wordSort);
@@ -719,4 +762,14 @@ app.addEventListener("click", (e) => {
   full.addEventListener("click", close);
   document.addEventListener("keydown", onKey);
   document.body.append(full);
+});
+
+// Ctrl+V (or Paste on the phone) with an image on the clipboard adds it as a photo.
+document.addEventListener("paste", (e) => {
+  const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+  if (!images.length) return; // ordinary text paste
+  const wordId = pasteTarget(e.target);
+  if (!wordId) return toast("Open a word (or flip a card) first, then paste the image there.");
+  e.preventDefault();
+  startPhotos(wordId, images);
 });

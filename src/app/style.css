@@ -133,3 +133,6 @@ label.button { display: inline-block; margin-top: 8px; padding: 7px 14px; border
 label.button.secondary { border: 1px solid var(--green); color: var(--green); }
 .photo-full { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
 .photo-full img { max-width: 96vw; max-height: 92vh; border-radius: 6px; }
+.photo-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.photo-buttons label.button { margin-top: 0; }
+.photo-buttons button.secondary { padding: 7px 14px; font-size: 14px; }
