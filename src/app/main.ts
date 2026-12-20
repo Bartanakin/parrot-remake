@@ -436,8 +436,16 @@ async function askAi(id: string) {
   render();
   tickTimers();
   try {
-    const { moreContext } = await import("./ai.ts");
-    const ai = await moreContext(w);
+    // The AI part loads on first use. If Parrot was updated since this page opened (or the
+    // local dev server stopped), the old file is gone: say so instead of a cryptic error.
+    const mod = await import("./ai.ts").catch(() => {
+      throw new Error(
+        navigator.onLine
+          ? "Parrot couldn't load its AI part, probably because Parrot was updated since you opened this page. Reload the page and try again."
+          : "You're offline. Connect to the internet and try again.",
+      );
+    });
+    const ai = await mod.moreContext(w);
     aiBusy.delete(id);
     commit({ type: "setAi", at: now(), wordId: id, ai });
   } catch (e) {
@@ -535,7 +543,10 @@ app.addEventListener("click", (e) => {
       signOut();
       return go({ name: "home" });
     case "savekey":
-      setApiKey(app.querySelector<HTMLInputElement>("#apikey")!.value);
+    {
+      const problem = setApiKey(app.querySelector<HTMLInputElement>("#apikey")!.value);
+      if (problem) return alert(problem);
+    }
       // Straight back to the card you came from, where the AI button is now live.
       if (view.name === "settings" && view.from) return go(view.from);
       return alert("Saved on this device.");
