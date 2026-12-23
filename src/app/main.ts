@@ -2,10 +2,11 @@ import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
 import { acceptedOps, BATCH, exportForAi, hasGaps, isSkipped, readAnswer, type Suggestion } from "../shared/aifill.ts";
+import { draftOps, type DraftRow, isOwnCard, lookupUrl, ownCardOps, readDrafts } from "../shared/drafts.ts";
 import { mergeSimilar, sameWord, similarOf } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
-import type { SimilarWord, Tone, Word, WordList } from "../shared/types.ts";
+import type { ScratchItem, SimilarWord, Tone, Word, WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
@@ -17,6 +18,7 @@ type View =
   | { name: "review"; listId?: string; mode: Mode; queue: string[]; index: number; revealed: boolean; known: number; answer?: string }
   | { name: "learnt" }
   | { name: "scratch" }
+  | { name: "drafts" }
   | { name: "list"; listId: string }
   | { name: "aifill"; listId: string }
   | { name: "settings"; from?: View };
@@ -463,7 +465,7 @@ function cardBack(w: Word): string {
     ${myContext(w)}
     ${aiErrors.has(w.id) ? `<p class="error-box">⚠ ${esc(aiErrors.get(w.id))}</p>` : ""}
     ${aiPart}
-    <p><a href="${esc(w.url)}" target="_blank" rel="noopener">Open in Cambridge Dictionary ↗</a></p>`;
+    ${isOwnCard(w) ? `<p class="muted">Saved without Cambridge: the meaning above was written by AI. <a href="${esc(w.url)}" target="_blank" rel="noopener">Look it up again ↗</a></p>` : `<p><a href="${esc(w.url)}" target="_blank" rel="noopener">Open in Cambridge Dictionary ↗</a></p>`}`;
 }
 
 /* ---------------- views ---------------- */
@@ -809,8 +811,65 @@ function jotForm(): string {
   </form>`;
 }
 
-const cambridgeSearch = (text: string) =>
-  `https://dictionary.cambridge.org/search/direct/?datasetsearch=english&q=${encodeURIComponent(text)}`;
+/** What the AI prepared, shown under a draft on the scratch list. */
+function draftDetails(i: ScratchItem): string {
+  const d = i.draft!;
+  return `${d.unsure ? `<span class="warn">⚠ Check this one: ${esc(d.unsure)}</span>` : ""}
+    <span>${esc(d.meaning)}</span>
+    ${d.polish ? `<span>🇵🇱 ${esc(d.polish)}</span>` : ""}
+    ${d.context ? `<span class="muted">📍 ${esc(d.context)}</span>` : ""}`;
+}
+
+/* Words an AI found in a transcript: open its file, tick what is right, and they wait on the scratch list. */
+const freshDrafts = () => ({ answer: "", error: "", skipped: 0, rows: undefined as DraftRow[] | undefined });
+let found = freshDrafts();
+
+function draftsView(): string {
+  const back = `<p><button class="link" data-act="scratch">← Back to the scratch list</button></p>`;
+  if (!found.rows) {
+    return `${header("From a transcript")}<main>${back}
+      <div class="panel"><h3>1. Give the transcript to Claude</h3>
+        <p>While recording, say “Parrot, save” and the word. Then ask Claude Code, in the Parrot folder, to find the words in the transcript. It uses the parrot-from-transcript skill and writes a file.</p></div>
+      <div class="panel"><h3>2. Open its file here</h3>
+        <textarea data-draft-answer data-keep="1" rows="5" placeholder="…or paste the answer" aria-label="The AI's answer">${esc(found.answer)}</textarea>
+        ${found.error ? `<p class="error-box">⚠ ${esc(found.error)}</p>` : ""}
+        <p class="photo-buttons"><label class="button">📂 Open file<input type="file" accept=".json,.md,.txt,application/json,text/*" data-draft-file hidden /></label>
+          <button class="secondary" data-act="draftsread">Use the pasted answer</button> <span class="muted">Nothing is saved yet.</span></p>
+      </div></main>`;
+  }
+  const count = found.rows.filter((r) => r.accepted).length;
+  return `${header("Check the words")}<main>${back}
+    <p>Untick what you don't want and correct what was misheard. The rest goes to your scratch list, to be paired with Cambridge.</p>
+    ${found.skipped ? `<p class="muted">Skipped ${found.skipped} item(s) that were repeated or had no word or meaning.</p>` : ""}
+    ${found.rows.length ? "" : "<p>There are no words in this answer.</p>"}
+    ${found.rows
+      .map(({ text, draft: d, known, waiting, accepted }, i) => `<section class="panel draft">
+        <div class="draft-head"><input type="checkbox" data-draft-tick="${i}" ${accepted ? "checked" : ""} aria-label="Save ${esc(text)}" />
+          <input data-draft-text="${i}" data-keep="1" value="${esc(text)}" aria-label="Word or phrase" /></div>
+        ${d.unsure ? `<p class="warn">⚠ Check this one: ${esc(d.unsure)}</p>` : ""}
+        ${known.length ? `<p class="warn">Already in Parrot: ${known.map((w) => esc(w.definition)).join(" · ")}. Tick it if this is another meaning, or to add this context to it.</p>` : ""}
+        ${waiting ? `<p class="warn">Already waiting on your scratch list.</p>` : ""}
+        <p>${d.pos ? `<span class="muted">${esc(d.pos)} —</span> ` : ""}${esc(d.meaning)}</p>
+        <label>🇵🇱 <input data-draft-polish="${i}" data-keep="1" value="${esc(d.polish)}" placeholder="Polish translation" aria-label="Polish translation" /></label>
+        <label>📍 <textarea data-draft-context="${i}" data-keep="1" rows="3" placeholder="Where you met it" aria-label="Context">${esc(d.context)}</textarea></label>
+        ${d.tone ? `<p><span class="tone-chip"><i style="background:${toneColour(d.tone)}"></i>${esc(toneText(d.tone))}</span></p>` : ""}
+        ${d.similar ? `<p class="muted">🔀 ${d.similar.map((s) => esc(s.word)).join(", ")}</p>` : ""}
+      </section>`)
+      .join("")}
+    <div class="actions"><button class="secondary" data-act="draftsagain">Back</button>
+      <button data-act="draftssave" ${count ? "" : "disabled"}>Save ${count} ticked</button></div></main>`;
+}
+
+function readFound() {
+  try {
+    if (!found.answer.trim()) throw new Error("Open the file or paste the answer first.");
+    Object.assign(found, readDrafts(getStore(), found.answer), { error: "" });
+  } catch (e) {
+    found.error = (e as Error).message;
+    return render();
+  }
+  go(view);
+}
 
 function scratchView(): string {
   const items = scratchItems(getStore());
@@ -822,12 +881,15 @@ function scratchView(): string {
       <button type="submit" class="secondary">Add</button>
     </form>
     ${items.length ? "" : `<p class="muted">Nothing here yet.</p>`}
+    <p><button class="secondary" data-act="drafts">🎙 From a transcript</button></p>
     <ul class="scratch">${items
       .map(
-        (i) => `<li>
+        (i) => `<li${i.draft ? ` class="is-draft"` : ""}>
           <div><b>${esc(i.text)}</b>${i.note ? `<span class="muted"> — ${esc(i.note)}</span>` : ""}
+            ${i.draft ? draftDetails(i) : ""}
             <span class="muted small">${new Date(i.addedAt).toLocaleDateString()}</span></div>
-          <a class="button secondary" href="${esc(cambridgeSearch(i.text))}" target="_blank" rel="noopener">Cambridge ↗</a>
+          <a class="button secondary" href="${esc(lookupUrl(i.text, i.draft && i.id))}" target="_blank" rel="noopener">${i.draft ? "Pair with Cambridge ↗" : "Cambridge ↗"}</a>
+          ${i.draft ? `<button class="link" data-act="owncard" data-id="${esc(i.id)}" title="For phrases Cambridge doesn't have">Save without Cambridge</button>` : ""}
           <button class="link danger" data-act="unscratch" data-id="${esc(i.id)}" title="Remove from the scratch list">✕</button>
         </li>`,
       )
@@ -868,6 +930,7 @@ function render() {
     : view.name === "aifill" ? fillView(view.listId)
     : view.name === "learnt" ? learntView()
     : view.name === "scratch" ? scratchView()
+    : view.name === "drafts" ? draftsView()
     : settings(view.from);
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
   showPhotos();
@@ -1027,6 +1090,30 @@ app.addEventListener("click", (e) => {
       return toast(`“${s.word}” is on your scratch list`);
     }
     case "resettone": return commit({ type: "setTone", at: now(), wordId: id!, tone: null });
+    case "drafts":
+      found = freshDrafts();
+      return go({ name: "drafts" });
+    case "draftsread": return readFound();
+    case "draftsagain":
+      found.rows = undefined;
+      return go(view);
+    case "draftssave": {
+      const ops = draftOps(getStore(), found.rows ?? [], now(), () => crypto.randomUUID());
+      const count = ops.filter((op) => op.type === "addScratch").length;
+      if (!count) return toast("Nothing to save: the ticked words are empty.");
+      found = freshDrafts();
+      commit(...ops);
+      go({ name: "scratch" });
+      return toast(`${count} word${count === 1 ? "" : "s"} waiting to be paired with Cambridge`);
+    }
+    case "owncard": {
+      const item = getStore().scratch?.[id!];
+      if (!item?.draft) return;
+      commit(...ownCardOps(item, now()));
+      const saved = getStore().words[`own-${item.id}`];
+      const list = getStore().lists.find((l) => l.id === saved?.listId);
+      return toast(`Saved “${item.text}”${list ? ` to ${list.name}` : ""}`);
+    }
     case "unscratch": return commit({ type: "removeScratch", at: now(), id: id! });
     case "list": return go({ name: "list", listId: id! });
     case "review": return startReview(id);
@@ -1102,6 +1189,14 @@ app.addEventListener("change", (e) => {
     });
     return;
   }
+  if (input.dataset.draftFile !== undefined && input.files?.[0]) {
+    void input.files[0].text().then((text) => {
+      if (view.name !== "drafts") return;
+      found.answer = text;
+      readFound();
+    });
+    return;
+  }
   if (input.dataset.photoFor && input.files?.length) return startPhotos(input.dataset.photoFor, [...input.files]);
   if (input.dataset.sort === "word") {
     wordSort = input.value as WordSort;
@@ -1146,6 +1241,17 @@ app.addEventListener("input", (e) => {
     }
   }
   if (editing && el.dataset.similar === "note") editing.note = el.value;
+  if (el.dataset.draftAnswer !== undefined) found.answer = el.value;
+  if (el.dataset.draftText) found.rows![Number(el.dataset.draftText)].text = el.value;
+  if (el.dataset.draftPolish) found.rows![Number(el.dataset.draftPolish)].draft.polish = el.value.trim() || undefined;
+  if (el.dataset.draftContext) found.rows![Number(el.dataset.draftContext)].draft.context = el.value.trim() || undefined;
+  if (el.dataset.draftTick) {
+    found.rows![Number(el.dataset.draftTick)].accepted = el.checked;
+    const count = found.rows!.filter((r) => r.accepted).length;
+    const save = app.querySelector<HTMLButtonElement>("[data-act=draftssave]")!;
+    save.textContent = `Save ${count} ticked`;
+    save.disabled = !count;
+  }
   if (el.dataset.fillAnswer !== undefined) fill.answer = el.value;
   if (el.dataset.fillText) fill.suggestions![Number(el.dataset.fillText)].text = el.value;
   if (el.dataset.fillTick) {

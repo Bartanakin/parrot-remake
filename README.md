@@ -60,6 +60,10 @@ Sign in at <https://platform.claude.com>, create an API key, and paste it in the
 
 Open a list → **Fill in with AI** → copy the words or download them as a file. Paste the AI's answer (or open its answer file) in the same place, tick what you like and save. Agents that support skills can use `.claude/skills/parrot-fill-in/SKILL.md`; Claude Code finds it by itself in this folder.
 
+### 7. Words from a transcript (optional)
+
+Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) and ask an agent that supports skills to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md`. Open its file in **Scratch list** → **From a transcript**. The words wait there as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
+
 ## Development
 
 | Command | What it does |

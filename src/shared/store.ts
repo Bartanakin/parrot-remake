@@ -39,11 +39,11 @@ function pickList(store: Store, at: string, listName?: string, listId?: string):
 
 const normalise = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Saving a word ticks it off the scratch list. */
+/** Saving a word ticks it off the scratch list. Drafts stay: they leave when you pair them, so what they hold isn't lost. */
 function clearScratch(store: Store, headword: string) {
   if (!store.scratch) return;
   const key = normalise(headword);
-  for (const item of Object.values(store.scratch)) if (normalise(item.text) === key) delete store.scratch[item.id];
+  for (const item of Object.values(store.scratch)) if (!item.draft && normalise(item.text) === key) delete store.scratch[item.id];
 }
 
 export const scratchItems = (store: Store) =>

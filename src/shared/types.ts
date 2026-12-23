@@ -100,6 +100,24 @@ export interface ScratchItem {
   text: string;
   note?: string;
   addedAt: string;
+  /** Found by an AI in a transcript; waits here until you pair it with Cambridge. */
+  draft?: ScratchDraft;
+}
+
+/** What an AI prepared for a word before you matched it to a Cambridge meaning. */
+export interface ScratchDraft {
+  /** The meaning you meant, to pick the right definition by. */
+  meaning: string;
+  pos?: string;
+  polish?: string;
+  tone?: Tone;
+  similar?: SimilarWord[];
+  /** What was happening where you met it, e.g. in the book. */
+  context?: string;
+  /** Why it needs a check, e.g. the transcript may have misheard it. */
+  unsure?: string;
+  /** Other forms to look up if Cambridge doesn't know this one. */
+  lookup?: string[];
 }
 
 export interface Store {

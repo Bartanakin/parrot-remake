@@ -52,6 +52,7 @@ test("a wrapped answer works; a cut-off or unrelated one is refused", () => {
   const store = fresh();
   assert.equal(readAnswer(store, "list-1", '{"words":[{"id":"nosy","polish":"wścibski"}]}').suggestions.length, 1);
   assert.equal(readAnswer(store, "list-1", '{"id":"nosy","polish":"wścibski"}').suggestions.length, 1);
+  assert.equal(readAnswer(store, "list-1", '{"id":"nosy","polish":"wścibski","similar":[]}').suggestions.length, 1);
   assert.throws(() => readAnswer(store, "list-1", '[{"id":"nosy","polish":"wści'), /cut off/);
   assert.throws(() => readAnswer(store, "list-1", "I can't help with that."), /JSON/);
   assert.deepEqual(readAnswer(store, "other-list", '[{"id":"nosy","polish":"x"}]'), { suggestions: [], unknown: 1 });

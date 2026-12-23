@@ -1,10 +1,13 @@
 import { CAMBRIDGE, entryBlocks, fetchPolish, polishFor, readAllSenses, readSenses } from "../shared/cambridge.ts";
-import { isPlaced, toneOf, toneText } from "../shared/tone.ts";
+import { draftTone, joinContext, lookupUrl, ownCardOps, pairOps, sameEntry } from "../shared/drafts.ts";
+import { isPlaced, toneText } from "../shared/tone.ts";
 import { createToneMap } from "../shared/tonemap.ts";
-import type { AiContext, Op, Tone, WordDraft } from "../shared/types.ts";
+import type { Op, ScratchItem, Tone, WordDraft } from "../shared/types.ts";
 import { send, type SaveResult, type Status } from "./messages.ts";
 
 const isEntryPage = /\/dictionary\/english\/[^/]+/.test(location.pathname);
+/** Where Cambridge sends you when it has no such entry. */
+const isNoEntryPage = /^\/(spellcheck|search)\/english\//.test(location.pathname);
 const isWordListPage = /\/plus\/wordlist\/\d+/.test(location.pathname);
 
 const polishCache = new Map<string, Promise<Map<string, string[]>>>();
@@ -45,6 +48,8 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
   document.querySelector(".parrot-form")?.remove();
   const s = status!;
   const saved = s.saved[draft.id];
+  const pair = pairing;
+  const d = pair?.draft;
 
   // List picker: your lists (full ones greyed out), then "New list…".
   const select = el("select", { className: "parrot-field" });
@@ -64,7 +69,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
   });
   syncNew();
 
-  const polish = el("input", { className: "parrot-field", value: saved?.myPolish ?? "", placeholder: "Your Polish translation" });
+  const polish = el("input", { className: "parrot-field", value: saved?.myPolish ?? d?.polish ?? "", placeholder: "Your Polish translation" });
   const chips = el("div", { className: "parrot-chips" });
   void withPolish(draft).then((w) => {
     if (!w.polish.length) return;
@@ -86,14 +91,16 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
 
   const context = el("textarea", {
     className: "parrot-field",
-    rows: 2,
-    value: saved?.myContext ?? "",
+    rows: d?.context ? 4 : 2,
+    value: joinContext(saved?.myContext, d?.context),
     placeholder: "Where you met this word, a sentence, a situation…",
   });
 
   // The tone map: starts from your earlier placement, Cambridge's labels or Claude's suggestion.
-  const known = toneOf({ myTone: saved?.myTone, labels: draft.labels, ai: saved?.aiTone && ({ tone: saved.aiTone } as AiContext) });
-  let tone: Tone | undefined;
+  const known = draftTone(d, { myTone: saved?.myTone, labels: draft.labels, aiTone: saved?.aiTone });
+  // A draft's tone is saved with the card, unless you had placed the word already.
+  let tone: Tone | undefined =
+    d?.tone && !saved?.myTone && known.formality !== undefined && known.attitude !== undefined ? { formality: known.formality, attitude: known.attitude } : undefined;
   const toneNote = el("small", { textContent: isPlaced(known) ? toneText(known) : "Optional: click where it belongs" });
   const toneMap = createToneMap({
     headword: draft.headword,
@@ -110,6 +117,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     "div",
     { className: "parrot-form" },
     el("div", { className: "parrot-title" }, el("b", { textContent: draft.headword }), ` ${draft.pos ?? ""}`),
+    ...(pair ? [el("div", { className: "parrot-from" }, `📝 Filled in from your draft “${pair.text}”.${d?.similar ? ` Similar words come along: ${d.similar.map((x) => x.word).join(", ")}.` : ""}`)] : []),
     el("label", { className: "parrot-row" }, "List", select),
     newRow,
     el("label", { className: "parrot-row" }, "🇵🇱 Polish", polish),
@@ -132,6 +140,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     if (hint.value.trim() !== (saved?.myHint ?? "")) ops.push({ type: "setHint", at, wordId: draft.id, text: hint.value });
     if (context.value.trim() !== (saved?.myContext ?? "")) ops.push({ type: "setContext", at, wordId: draft.id, text: context.value });
     if (tone) ops.push({ type: "setTone", at, wordId: draft.id, tone });
+    if (pair) ops.push(...pairOps(pair, draft.id, saved?.similar ?? [], at));
     saveBtn.disabled = true;
     saveBtn.textContent = "Saving…";
     const result = await save(ops);
@@ -140,6 +149,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     if (result.ok) toast(`Saved “${draft.headword}”${list ? ` to ${list.name} (${list.count}/200)` : ""}`);
     close();
     onSaved();
+    if (pair) paired(pair);
   };
   saveBtn.addEventListener("click", () => void submit());
   cancel.addEventListener("click", close);
@@ -152,6 +162,98 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
   });
   button.closest(".def-block")?.append(form) ?? button.after(form);
   (saved ? polish : select).focus();
+}
+
+/* ---------- Pairing: a draft from a transcript follows you through Cambridge until you save it ---------- */
+
+/** The draft that fills in the save form. */
+let pairing: ScratchItem | undefined;
+const PAIR_KEY = "parrot-draft"; // per tab, so it survives going from a near miss to the right entry
+
+const headwords = () => entryBlocks(document).flatMap((b) => readSenses(b, location.href).map((s) => s.draft.headword));
+
+async function startPairing() {
+  const asked = location.hash.match(/^#parrot=([\w-]+)$/)?.[1];
+  if (asked) {
+    sessionStorage.setItem(PAIR_KEY, asked);
+    history.replaceState(history.state, "", location.pathname + location.search);
+    // Sent from the app just now: this copy of your words may be older than the draft.
+    if (!status!.drafts.some((i) => i.id === asked)) status = await send<Status>({ kind: "refresh" });
+    if (!status!.drafts.some((i) => i.id === asked)) return showMissing();
+  }
+  const kept = status!.drafts.find((i) => i.id === sessionStorage.getItem(PAIR_KEY));
+  const names = headwords();
+  const fits = (i: ScratchItem) => names.some((n) => sameEntry(n, i.text));
+  // Opened from the app: that draft. Otherwise one with this page's name, or the one you were already looking for.
+  pairing = asked || (kept && fits(kept)) ? kept : (status!.drafts.find(fits) ?? kept);
+  showPairing();
+}
+
+function pairPanel(...children: (Node | string)[]) {
+  document.querySelector(".parrot-pair")?.remove();
+  document.body.append(el("div", { className: "parrot-pair" }, ...children));
+}
+
+function showMissing() {
+  const load = el("button", { type: "button", className: "parrot-primary", textContent: "Load my drafts" });
+  load.addEventListener("click", async () => {
+    load.disabled = true;
+    status = await send<Status>({ kind: "signIn" });
+    pairing = status.drafts.find((i) => i.id === sessionStorage.getItem(PAIR_KEY));
+    if (pairing) return showPairing();
+    load.disabled = false;
+    toast(status.error ? `Couldn't load your drafts: ${status.error}` : "This draft isn't on Google Drive. It may be paired already, or Parrot hasn't synced yet.", true);
+  });
+  pairPanel(el("b", { textContent: "Parrot doesn't have this draft here yet." }), el("div", { className: "parrot-actions" }, load));
+}
+
+function showPairing() {
+  document.querySelector(".parrot-form")?.remove(); // it was filled in from another draft
+  document.querySelector(".parrot-pair")?.remove();
+  const item = pairing;
+  const d = item?.draft;
+  if (!item || !d) return;
+  sessionStorage.setItem(PAIR_KEY, item.id);
+  const names = headwords();
+  const advice = isNoEntryPage || !names.length
+    ? "Cambridge has no such entry. Pick a word from its suggestions, or try another form."
+    : names.some((n) => sameEntry(n, item.text))
+      ? "Press “+ Parrot” at the meaning that fits."
+      : `This page is “${names[0]}”, not exactly your word. If it's what you meant, press “+ Parrot” at the meaning that fits.`;
+  const tries = (d.lookup ?? []).flatMap((t, i) => [i ? " · " : "Try: ", el("a", { href: lookupUrl(t, item.id), textContent: t })]);
+
+  const drop = el("button", { type: "button", className: "parrot-secondary", textContent: "Not this word" });
+  drop.addEventListener("click", () => {
+    pairing = undefined;
+    sessionStorage.removeItem(PAIR_KEY);
+    showPairing();
+  });
+  const own = el("button", { type: "button", className: "parrot-secondary", textContent: "Save without Cambridge" });
+  own.addEventListener("click", async () => {
+    own.disabled = true;
+    const result = await save(ownCardOps(item, new Date().toISOString(), status!.lastListId));
+    status = result.status;
+    if (result.ok) toast(`Saved “${item.text}”`);
+    paired(item);
+  });
+  pairPanel(
+    el("div", {}, "📝 Pairing ", el("b", { textContent: item.text }), d.polish ? ` — ${d.polish}` : ""),
+    el("p", { textContent: d.meaning }),
+    ...(d.unsure ? [el("p", { className: "parrot-warn", textContent: `⚠ ${d.unsure}` })] : []),
+    ...(d.context ? [el("p", { className: "parrot-muted", textContent: `📍 ${d.context}` })] : []),
+    el("p", { className: "parrot-advice", textContent: advice }),
+    ...(tries.length ? [el("p", {}, ...tries)] : []),
+    el("div", { className: "parrot-actions" }, drop, own),
+  );
+}
+
+/** Done with one: offer the next, so a whole transcript can be worked through in this tab. */
+function paired(item: ScratchItem) {
+  pairing = undefined;
+  sessionStorage.removeItem(PAIR_KEY);
+  const next = status!.drafts.find((i) => i.id !== item.id);
+  if (!next) return pairPanel(el("b", { textContent: "✓ All your drafts are paired." }));
+  pairPanel(el("b", { textContent: `✓ “${item.text}” is done.` }), el("p", {}, `${status!.drafts.length} left. Next: `, el("a", { href: lookupUrl(next.text, next.id), textContent: `${next.text} →` })));
 }
 
 async function addSaveButtons() {
@@ -375,5 +477,6 @@ function addImportButton() {
   });
 }
 
-if (isEntryPage) addSaveButtons();
+if (isEntryPage) void addSaveButtons().then(startPairing);
+if (isNoEntryPage) void send<Status>({ kind: "status" }).then((s) => ((status = s), startPairing()));
 if (isWordListPage) addImportButton();

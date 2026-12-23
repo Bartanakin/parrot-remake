@@ -1,0 +1,121 @@
+import { findJson, onePolish } from "./aifill.ts";
+import { cleanSimilar, mergeSimilar, sameWord } from "./similar.ts";
+import { clampTone, toneOf } from "./tone.ts";
+import type { AiContext, Op, ScratchDraft, ScratchItem, SimilarWord, Store, Tone, Word } from "./types.ts";
+
+/**
+ * Drafts: words an AI found in a transcript. They wait on the scratch list, with everything it
+ * suggested, until you pair them with a Cambridge meaning. Only then do they become cards.
+ */
+
+/** Cambridge's own search, which already finds "trifled with" and "a storm in a teacup". The part after # stays in the browser. */
+export const lookupUrl = (text: string, draftId?: string) =>
+  `https://dictionary.cambridge.org/search/direct/?datasetsearch=english&q=${encodeURIComponent(text)}${draftId ? `#parrot=${draftId}` : ""}`;
+
+const FILLERS = new Set("a an the to someone somebody sb something sth somewhere one ones oneself your yourself his him himself her herself their them themselves its it my me myself our us s".split(" "));
+const core = (text: string) => {
+  const words = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ");
+  return words.filter((w) => !FILLERS.has(w)).join(" ") || words.join(" ");
+};
+/** "trifle with" and Cambridge's "trifle with someone/something" are the same thing. */
+export const sameEntry = (a: string, b: string) => core(a) === core(b);
+
+export interface DraftRow {
+  text: string;
+  draft: ScratchDraft;
+  /** Meanings of this word you already have in Parrot. */
+  known: Word[];
+  /** Already waiting on the scratch list as a draft. */
+  waiting: boolean;
+  accepted: boolean;
+}
+
+const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/** Reads the AI's file. Words you already have start unticked: it may be the same meaning. */
+export function readDrafts(store: Store, answer: string): { rows: DraftRow[]; skipped: number } {
+  const json = findJson(answer) as Record<string, unknown> | unknown[];
+  const items = Array.isArray(json) ? json : typeof json.word === "string" ? [json] : (Object.values(json).find(Array.isArray) ?? [json]);
+  const rows: DraftRow[] = [];
+  let skipped = 0;
+  for (const item of items as unknown[]) {
+    const r = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    const text = line(r.word, 100);
+    const meaning = line(r.meaning, 400);
+    if (!text || !meaning || rows.some((o) => sameWord(o.text, text) && o.draft.meaning === meaning)) {
+      skipped++;
+      continue;
+    }
+    const draft: ScratchDraft = { meaning };
+    const pos = line(r.pos, 40);
+    if (pos) draft.pos = pos;
+    const polish = onePolish(line(r.polish, 200), text);
+    if (polish) draft.polish = polish;
+    const { formality, attitude } = r;
+    if (typeof formality === "number" && typeof attitude === "number" && Number.isFinite(formality) && Number.isFinite(attitude)) {
+      draft.tone = { formality: clampTone(formality), attitude: clampTone(attitude) };
+    }
+    const similar = cleanSimilar(r.similar, text);
+    if (similar.length) draft.similar = similar;
+    const context = line(r.context, 1000);
+    if (context) draft.context = context;
+    const unsure = line(r.unsure, 200);
+    if (unsure) draft.unsure = unsure;
+    const lookup = (Array.isArray(r.lookup) ? r.lookup : []).map((l) => line(l, 100)).filter((l) => l && !sameWord(l, text)).slice(0, 3);
+    if (lookup.length) draft.lookup = lookup;
+    const known = Object.values(store.words).filter((w) => sameEntry(w.headword, text));
+    const waiting = Object.values(store.scratch ?? {}).some((s) => s.draft && sameEntry(s.text, text));
+    rows.push({ text, draft, known, waiting, accepted: !known.length && !waiting });
+  }
+  return { rows, skipped };
+}
+
+/** Puts the ticked ones on the scratch list. A plain note of the same word there is replaced. */
+export function draftOps(store: Store, rows: DraftRow[], at: string, newId: () => string): Op[] {
+  return rows.flatMap((r): Op[] => {
+    const text = r.text.trim();
+    if (!r.accepted || !text) return [];
+    const plain = Object.values(store.scratch ?? {}).filter((s) => !s.draft && sameWord(s.text, text));
+    const note = plain.map((s) => s.note).filter(Boolean).join("; ") || undefined;
+    return [
+      ...plain.map((s): Op => ({ type: "removeScratch", at, id: s.id })),
+      { type: "addScratch", at, item: { id: newId(), text, note, addedAt: at, draft: r.draft } },
+    ];
+  });
+}
+
+/** Where the word goes on the map: your own placement first, then Cambridge's labels, then the draft. */
+export const draftTone = (draft: ScratchDraft | undefined, have: { myTone?: Tone; labels?: string[]; aiTone?: Tone }) => {
+  const tone = have.aiTone ?? draft?.tone;
+  return toneOf({ myTone: have.myTone, labels: have.labels, ai: tone && ({ tone } as AiContext) });
+};
+
+/** An earlier note stays; the new situation goes under it. */
+export const joinContext = (have?: string, extra?: string) => (have && extra && have.includes(extra) ? have : [have, extra].filter(Boolean).join("\n\n"));
+
+/** What pairing does besides saving the word and the fields of the form: similar words come along, and the draft is done. */
+export function pairOps(item: ScratchItem, wordId: string, have: SimilarWord[], at: string): Op[] {
+  const similar = item.draft?.similar ?? [];
+  return [
+    ...(similar.length ? [{ type: "setSimilar", at, wordId, similar: mergeSimilar(have, similar) } as Op] : []),
+    { type: "removeScratch", at, id: item.id },
+  ];
+}
+
+const OWN = "own-";
+/** Saved without Cambridge: its definition is the AI's. */
+export const isOwnCard = (w: Pick<Word, "id">) => w.id.startsWith(OWN);
+
+/** For phrases Cambridge doesn't have: a card straight from the draft. */
+export function ownCardOps(item: ScratchItem, at: string, listId?: string): Op[] {
+  const d = item.draft;
+  if (!d) return [];
+  const wordId = OWN + item.id;
+  return [
+    { type: "addWord", at, listId, word: { id: wordId, headword: item.text, pos: d.pos, definition: d.meaning, grammar: [], examples: [], polish: [], url: lookupUrl(item.text) } },
+    ...(d.polish ? [{ type: "setPolish", at, wordId, text: d.polish } as Op] : []),
+    ...(d.context ? [{ type: "setContext", at, wordId, text: d.context } as Op] : []),
+    ...(d.tone ? [{ type: "setTone", at, wordId, tone: d.tone } as Op] : []),
+    ...pairOps(item, wordId, [], at),
+  ];
+}

@@ -1,5 +1,6 @@
 import { DriveAuthError, syncOps } from "../shared/drive.ts";
-import { applyOps, emptyStore, wordsInList } from "../shared/store.ts";
+import { similarOf } from "../shared/similar.ts";
+import { applyOps, emptyStore, scratchItems, wordsInList } from "../shared/store.ts";
 import { DRIVE_SCOPE, type Op, type Store } from "../shared/types.ts";
 import type { Request, SaveResult, Status } from "./messages.ts";
 
@@ -54,7 +55,8 @@ async function status(error?: string): Promise<Status> {
     signedIn: !!token && token.expiresAt > Date.now(),
     pending: pending.length,
     savedIds: [...new Set([...words.map((w) => w.id), ...pendingIds])],
-    saved: Object.fromEntries(words.map((w) => [w.id, { listId: w.listId, myPolish: w.myPolish, myHint: w.myHint, myContext: w.myContext, myTone: w.myTone, aiTone: w.ai?.tone }])),
+    saved: Object.fromEntries(words.map((w) => [w.id, { listId: w.listId, myPolish: w.myPolish, myHint: w.myHint, myContext: w.myContext, myTone: w.myTone, aiTone: w.ai?.tone, similar: similarOf(w) }])),
+    drafts: scratchItems(store).filter((i) => i.draft),
     lastListId: store.lists.some((l) => l.id === lastListId) ? lastListId : store.lists.at(-1)?.id,
     wordCount: words.length,
     learntCount: words.filter((w) => w.learntAt).length,
@@ -92,6 +94,13 @@ async function handle(req: Request): Promise<Status | SaveResult> {
   switch (req.kind) {
     case "status":
       return status();
+    case "refresh":
+      try {
+        await flush(false);
+        return status();
+      } catch (e) {
+        return status(String((e as Error).message ?? e));
+      }
     case "signIn":
       try {
         await getToken(true);

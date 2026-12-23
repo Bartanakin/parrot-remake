@@ -6,3 +6,7 @@ dist/
 client-secret*
 *.secret
 .claude/settings.local.json
+# Transcripts and the words found in them are private; this repository is public.
+transcripts/
+*-parrot.json
+*-answer.json

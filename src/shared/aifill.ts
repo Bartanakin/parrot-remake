@@ -82,7 +82,7 @@ export interface Suggestion {
 }
 
 /** Finds the JSON in an answer, also when there is chat text or a code block around it. */
-function findJson(answer: string): unknown {
+export function findJson(answer: string): unknown {
   const tries = [answer.trim(), ...[...answer.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((m) => m[1])];
   for (const [open, close] of ["[]", "{}"]) {
     const from = answer.indexOf(open);
@@ -101,12 +101,12 @@ function findJson(answer: string): unknown {
 }
 
 /** One translation only, even if the AI lists several. Phrases keep their commas: they can belong there. */
-const onePolish = (text: string, headword: string) => (/\s/.test(headword.trim()) ? text : text.split(/[,;/]/)[0].trim());
+export const onePolish = (text: string, headword: string) => (/\s/.test(headword.trim()) ? text : text.split(/[,;/]/)[0].trim());
 
 /** Reads the AI's answer. Suggestions for empty fields start ticked; replacements of your own text, and fields you turned down before, don't. */
 export function readAnswer(store: Store, listId: string, answer: string): { suggestions: Suggestion[]; unknown: number } {
   const json = findJson(answer) as Record<string, unknown> | unknown[];
-  const rows = Array.isArray(json) ? json : (Object.values(json).find(Array.isArray) ?? [json]);
+  const rows = Array.isArray(json) ? json : typeof json.id === "string" ? [json] : (Object.values(json).find(Array.isArray) ?? [json]);
   const suggestions = new Map<string, Suggestion>();
   const add = (s: Suggestion) => suggestions.set(`${s.wordId}|${s.field}|${s.similar?.word.toLowerCase() ?? ""}`, s);
   let unknown = 0;
