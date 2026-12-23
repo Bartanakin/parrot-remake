@@ -275,7 +275,7 @@ function toneSection(w: Word): string {
 /** Words close in meaning but elsewhere on the map: yours, and AI suggestions, labelled as such. */
 function similarSection(w: Word): string {
   const similar = similarOf(w);
-  if (editing?.wordId === w.id) return similarForm(w, editing);
+  if (editing?.wordId === w.id && !editing.fill) return similarForm(w, editing);
   const add = `<p><button class="link" data-act="addsimilar" data-id="${esc(w.id)}">＋ Add a similar word</button></p>`;
   if (!similar.length) return add;
   const store = getStore();
@@ -295,6 +295,8 @@ function similarSection(w: Word): string {
 interface SimilarDraft {
   wordId: string;
   n?: number;
+  /** Opened on "Check the suggestions": it joins the suggestions there (n is its place among them), saved with the rest. */
+  fill?: boolean;
   word: string;
   note: string;
   tone?: Tone;
@@ -312,7 +314,7 @@ function similarForm(w: Word, d: SimilarDraft): string {
     <p class="muted" data-similar-tone>${d.tone ? esc(toneText(d.tone)) : "Click the map where it belongs."}</p>
     <div data-similar-map></div>
     ${d.error ? `<p class="error-box">⚠ ${esc(d.error)}</p>` : ""}
-    <p class="photo-buttons"><button type="submit">Save</button> <button type="button" class="secondary" data-act="cancelsimilar">Cancel</button></p>
+    <p class="photo-buttons"><button type="submit">${!d.fill ? "Save" : d.n === undefined ? "Add" : "Done"}</button> <button type="button" class="secondary" data-act="cancelsimilar">Cancel</button></p>
   </form>`;
 }
 
@@ -333,7 +335,8 @@ function showSimilarMap() {
   const slot = app.querySelector("[data-similar-map]");
   const w = d && getStore().words[d.wordId];
   if (!slot || !w) return;
-  const { formality, attitude } = toneOf(w);
+  const suggested = d.fill ? fill.suggestions?.find((s) => s.wordId === w.id && s.tone && s.accepted)?.tone : undefined;
+  const { formality, attitude } = suggested ?? toneOf(w);
   slot.append(
     createToneMap({
       headword: d.word || "Similar word",
@@ -354,19 +357,29 @@ function saveSimilar() {
   const w = d && getStore().words[d.wordId];
   if (!w) return;
   const word = d.word.replace(/\s+/g, " ").trim();
-  const others = similarOf(w).filter((_, i) => i !== d.n);
+  const others = similarOf(w).filter((_, i) => d.fill || i !== d.n);
+  const suggested = d.fill ? fill.suggestions!.filter((s, i) => s.wordId === w.id && s.similar && i !== d.n) : [];
   d.error = !word
     ? "Type the word first."
     : sameWord(word, w.headword)
       ? "That's the same word."
       : others.some((s) => sameWord(s.word, word))
         ? `“${word}” is already on this card.`
-        : !d.tone
-          ? "Click the map to show where this word belongs."
-          : undefined;
+        : suggested.some((s) => sameWord(s.similar!.word, word))
+          ? `“${word}” is already suggested for this word.`
+          : !d.tone
+            ? "Click the map to show where this word belongs."
+            : undefined;
   (document.activeElement as HTMLElement | null)?.blur();
   if (d.error || !d.tone) return render();
   const saved: SimilarWord = { word, note: d.note.replace(/\s+/g, " ").trim(), ...d.tone, mine: true };
+  if (d.fill) {
+    const suggestion: Suggestion = { wordId: w.id, field: "similar", text: "", similar: saved, accepted: true };
+    if (d.n === undefined) fill.suggestions!.push(suggestion);
+    else fill.suggestions![d.n] = suggestion;
+    editing = undefined;
+    return render();
+  }
   const similar = d.n === undefined ? [...others, saved] : similarOf(w).map((s, i) => (i === d.n ? saved : s));
   editing = undefined;
   commit({ type: "setSimilar", at: now(), wordId: w.id, similar });
@@ -616,10 +629,12 @@ function suggestionRow(s: Suggestion, i: number): string {
     `<span class="tone-chip" data-fill-chip="${i}"><i style="background:${toneColour(s.tone)}"></i><span>${esc(toneText(s.tone))}</span></span>
      <button class="link" data-act="fillmap" data-id="${i}" aria-expanded="${fill.openMaps.has(i)}">${fill.openMaps.has(i) ? "Close map" : "Change"}</button>`;
   if (s.similar) {
-    const { word, note } = s.similar;
+    if (editing?.fill && editing.n === i) return similarForm(getStore().words[s.wordId], editing);
+    const { word, note, mine } = s.similar;
     return `<div class="fill-row">
       <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
-      <div><b>${esc(word)}</b> <span class="tone-chip"><i style="background:${toneColour(s.similar)}"></i>${esc(toneText(s.similar))}</span><br><span class="muted">${esc(note)}</span></div>
+      <div><b>${esc(word)}</b> <span class="tone-chip"><i style="background:${toneColour(s.similar)}"></i>${esc(toneText(s.similar))}</span>${mine ? ` <small class="muted">yours</small>` : ""}
+        <button class="link" data-act="editsuggested" data-n="${i}" aria-label="Change ${esc(word)}">Change</button>${note ? `<br><span class="muted">${esc(note)}</span>` : ""}</div>
     </div>`;
   }
   return `<div class="fill-row">
@@ -639,7 +654,7 @@ function fillView(listId: string): string {
     const rows = fill.suggestions.map((s, i) => ({ s, i })).filter(({ s }) => store.words[s.wordId]);
     const save = saveButton();
     return `${header("Check the suggestions")}<main>${back}
-      <p>Untick what you don't want, and change the translation or tone if you like. Suggestions that would replace something of yours start unticked.</p>
+      <p>Untick what you don't want, change what isn't right, and add similar words of your own if you like. Suggestions that would replace something of yours start unticked.</p>
       <p class="muted">If you untick a Polish translation or a tone, Parrot remembers it and won't ask the AI for it again.</p>
       ${fill.unknown ? `<p class="muted">Skipped ${fill.unknown} item(s) that don't match a word in this list.</p>` : ""}
       ${rows.length ? "" : `<p>There is nothing new in this answer.</p>`}
@@ -647,7 +662,13 @@ function fillView(listId: string): string {
         .map((id) => {
           const w = store.words[id];
           return `<section class="panel fill-word"><p><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.definition)}</span></p>
-            ${rows.filter(({ s }) => s.wordId === id).map(({ s, i }) => suggestionRow(s, i)).join("")}</section>`;
+            ${rows.filter(({ s }) => s.wordId === id).map(({ s, i }) => suggestionRow(s, i)).join("")}
+            ${similarOf(w).length ? `<p class="muted">Similar words on the card now: ${similarOf(w).map((s) => esc(s.word)).join(", ")}</p>` : ""}
+            ${
+              editing?.fill && editing.wordId === id && editing.n === undefined
+                ? similarForm(w, editing)
+                : `<p><button class="link" data-act="addsuggested" data-id="${esc(id)}">＋ Add a similar word</button></p>`
+            }</section>`;
         })
         .join("")}
       <div class="actions"><button class="secondary" data-act="fillagain">Back</button>
@@ -743,6 +764,7 @@ function fillAction(act: string, listId: string) {
     case "fillread":
       try {
         if (!fill.answer.trim()) throw new Error("Paste the AI's answer first.");
+        editing = undefined;
         Object.assign(fill, readAnswer(getStore(), listId, fill.answer), { error: "", openMaps: new Set() });
       } catch (e) {
         fill.error = (e as Error).message;
@@ -750,9 +772,16 @@ function fillAction(act: string, listId: string) {
       }
       return go(view);
     case "fillagain":
+      editing = undefined;
       fill.suggestions = undefined;
       return go(view);
     case "fillsave": {
+      // A similar word typed but not added yet: take it along, or show what it still needs.
+      if (editing?.fill && editing.word.trim()) {
+        saveSimilar();
+        if (editing) return app.querySelector(".similar-form")?.scrollIntoView({ block: "center" });
+      }
+      editing = undefined;
       const count = (fill.suggestions ?? []).filter((s) => s.accepted).length;
       const ops = acceptedOps(getStore(), fill.suggestions ?? [], now());
       if (!ops.length) return toast("Nothing to save: tick at least one suggestion that isn't empty.");
@@ -939,6 +968,7 @@ app.addEventListener("click", (e) => {
   const id = el.dataset.id;
   switch (el.dataset.act) {
     case "aifill":
+      editing = undefined;
       fill = freshFill();
       return go({ name: "aifill", listId: id! });
     case "fillmap": {
@@ -970,6 +1000,14 @@ app.addEventListener("click", (e) => {
       const n = Number(el.dataset.n);
       const s = w && similarOf(w)[n];
       if (s) openSimilarForm({ wordId: w.id, n, word: s.word, note: s.note, tone: { formality: s.formality, attitude: s.attitude } });
+      return;
+    }
+    case "addsuggested":
+      return openSimilarForm({ wordId: id!, fill: true, word: "", note: "" });
+    case "editsuggested": {
+      const n = Number(el.dataset.n);
+      const s = fill.suggestions?.[n];
+      if (s?.similar) openSimilarForm({ wordId: s.wordId, n, fill: true, word: s.similar.word, note: s.similar.note, tone: { formality: s.similar.formality, attitude: s.similar.attitude } });
       return;
     }
     case "cancelsimilar":
