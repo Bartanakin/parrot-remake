@@ -38,7 +38,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return node;
 }
 
-/** One form for everything: which list, your Polish, your hint. Enter saves, Escape closes. */
+/** One form for everything: which list, your Polish, your hint, your context. Enter saves (Shift+Enter: new line), Escape closes. */
 function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => void) {
   document.querySelector(".parrot-form")?.remove();
   const s = status!;
@@ -82,6 +82,13 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     placeholder: `Shown on the flip card${draft.guideword ? `, e.g. ${draft.guideword.toLowerCase()}` : ""}`,
   });
 
+  const context = el("textarea", {
+    className: "parrot-field",
+    rows: 2,
+    value: saved?.myContext ?? "",
+    placeholder: "Where you met this word, a sentence, a situation…",
+  });
+
   const saveBtn = el("button", { type: "button", className: "parrot-primary", textContent: saved ? "Save changes" : "Save to Parrot" });
   const cancel = el("button", { type: "button", className: "parrot-secondary", textContent: "Cancel" });
   const form = el(
@@ -93,7 +100,8 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     el("label", { className: "parrot-row" }, "🇵🇱 Polish", polish),
     chips,
     el("label", { className: "parrot-row" }, "💬 Hint", hint),
-    el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { textContent: "Enter saves · Esc closes" })),
+    el("label", { className: "parrot-row" }, "📍 Context", context),
+    el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { textContent: "Enter saves · Shift+Enter new line · Esc closes" })),
   );
 
   const close = () => form.remove();
@@ -106,6 +114,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     if (saved && (isNew || listId !== saved.listId)) ops.push({ type: "moveWord", at, wordId: draft.id, listId, listName });
     if (polish.value.trim() !== (saved?.myPolish ?? "")) ops.push({ type: "setPolish", at, wordId: draft.id, text: polish.value });
     if (hint.value.trim() !== (saved?.myHint ?? "")) ops.push({ type: "setHint", at, wordId: draft.id, text: hint.value });
+    if (context.value.trim() !== (saved?.myContext ?? "")) ops.push({ type: "setContext", at, wordId: draft.id, text: context.value });
     saveBtn.disabled = true;
     saveBtn.textContent = "Saving…";
     const result = await save(ops);
@@ -119,7 +128,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
   cancel.addEventListener("click", close);
   form.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
-    if (e.key === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && (e.target as HTMLElement).tagName !== "BUTTON") {
       e.preventDefault();
       void submit();
     }

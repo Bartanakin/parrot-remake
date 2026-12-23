@@ -14,7 +14,7 @@ export interface Status {
   learntCount: number;
   lists: { id: string; name: string; count: number }[];
   /** Details of saved words, to fill in the save form. */
-  saved: Record<string, { listId: string; myPolish?: string; myHint?: string }>;
+  saved: Record<string, { listId: string; myPolish?: string; myHint?: string; myContext?: string }>;
   /** The list you last saved into. */
   lastListId?: string;
   redirectUrl: string;
