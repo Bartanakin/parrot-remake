@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { ATTITUDE_RANGES, FORMALITY_RANGES } from "../shared/tone.ts";
 import { cleanSimilar } from "../shared/similar.ts";
 import type { AiContext, Word } from "../shared/types.ts";
 
@@ -30,11 +31,12 @@ const ContextSchema = z.object({
       formality: z
         .number()
         .describe(
-          "-1 to 1. -0.8 vulgar; -0.4 informal, unsuitable for formal writing; 0 casual, everyday, like most phrasal verbs ('keep on'); 0.4 standard, slightly stilted in casual talk ('continue'); 0.8 formal or specialised, as in court. Use values in between when they fit better",
+          `Shown as a label: ${FORMALITY_RANGES}. Stay inside the range of the label you mean. ` +
+            "-1 to 1. -0.8 vulgar; -0.4 informal, unsuitable for formal writing; 0 casual, everyday, like most phrasal verbs ('keep on'); 0.4 standard, slightly stilted in casual talk ('continue'); 0.8 formal or specialised, as in court. Use values in between when they fit better",
         ),
       attitude: z
         .number()
-        .describe("-1 to 1: what the word itself conveys about its subject. -0.8 offensive; -0.4 disapproving; 0 neutral; 0.4 approving; 0.8 admiring, strong praise. Most words are near 0"),
+        .describe(`Shown as a label: ${ATTITUDE_RANGES}. Stay inside the range of the label you mean. ` + "-1 to 1: what the word itself conveys about its subject. -0.8 offensive; -0.4 disapproving; 0 neutral; 0.4 approving; 0.8 admiring, strong praise. Most words are near 0"),
     })
     .describe("Where this exact meaning sits on two scales. Must agree with Cambridge's usage labels when given"),
   similar: z

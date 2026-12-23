@@ -67,26 +67,29 @@ only `id` is left in it.
 
 ### `formality` (-1 to 1)
 
-| Value | Name | Meaning |
-|---|---|---|
-| -0.8 | Vulgar | Swear words |
-| -0.4 | Informal | Shouldn't be used in formal writing |
-| 0 | Casual | Neutral, everyday; most phrasal verbs (*keep on*) |
-| 0.4 | Standard | Not formal, but a bit stilted in casual talk (*continue*) |
-| 0.8 | Formal | Very formal, as in court, or specialised |
+| Typical | Range | Name | Meaning |
+|---|---|---|---|
+| -0.8 | below -0.6 | Vulgar | Swear words |
+| -0.4 | -0.6 to -0.2 | Informal | Shouldn't be used in formal writing |
+| 0 | -0.2 to 0.2 | Casual | Neutral, everyday; most phrasal verbs (*keep on*) |
+| 0.4 | 0.2 to 0.6 | Standard | Not formal, but a bit stilted in casual talk (*continue*) |
+| 0.8 | 0.6 and above | Formal | Very formal, as in court, or specialised |
+
+Parrot turns the number into the name, so decide the name first and stay inside its range. A slightly
+formal word is 0.6 to 0.7; 0.5 shows as Standard. A value on a line belongs to the higher name.
 
 ### `attitude` (-1 to 1)
 
-| Value | Name | Meaning |
-|---|---|---|
-| -0.8 | Offensive | Insults the person it is used about |
-| -0.4 | Disapproving | Criticises (*nosy*) |
-| 0 | Neutral | Most words |
-| 0.4 | Approving | Praises (*diligent*) |
-| 0.8 | Admiring | Strong praise |
+| Typical | Range | Name | Meaning |
+|---|---|---|---|
+| -0.8 | below -0.6 | Offensive | Insults the person it is used about |
+| -0.4 | -0.6 to -0.2 | Disapproving | Criticises (*nosy*) |
+| 0 | -0.2 to 0.2 | Neutral | Most words |
+| 0.4 | 0.2 to 0.6 | Approving | Praises (*diligent*) |
+| 0.8 | 0.6 and above | Admiring | Strong praise |
 
 - Judge what the word says about its subject, not whether the topic is pleasant: *cancer* is neutral.
-- Give both numbers or neither. Use values in between when a word falls between two names, and place
+- Give both numbers or neither. Use the whole range of a name rather than only its typical value, and place
   similar words consistently: *commence* is more formal than *begin*.
 - Agree with `cambridge_labels`. A label usually covers one scale only, so judge the other yourself.
   *humorous* and *old-fashioned* say nothing about either scale.

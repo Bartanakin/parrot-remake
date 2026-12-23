@@ -1,4 +1,4 @@
-import { clampTone, toneOf } from "./tone.ts";
+import { ATTITUDE_RANGES, clampTone, FORMALITY_RANGES, toneOf } from "./tone.ts";
 import { cleanSimilar, mergeSimilar, sameWord, similarOf } from "./similar.ts";
 import type { Op, SimilarWord, Store, Tone, Word } from "./types.ts";
 
@@ -26,6 +26,7 @@ Fields to suggest:
 - "formality": a number from -1 to 1. -0.8 vulgar, -0.4 informal (not for formal writing), 0 casual (everyday, like most phrasal verbs), 0.4 standard (a bit stilted in casual talk, like "continue"), 0.8 formal or specialised.
 - "attitude": a number from -1 to 1. -0.8 offensive, -0.4 disapproving, 0 neutral, 0.4 approving, 0.8 admiring. Most words are 0.
 - "similar": up to 5 words or phrases close in meaning to this one but at a DIFFERENT place on these two scales, e.g. for "trifle with": "toy with", "mess with". Each needs "word", its own "formality" and "attitude", and "note": at most 12 words in English on how it differs. They must share this exact meaning and be in real use today. Vulgar ones are fine. If you have any doubt about a word, its meaning or its place, leave it out: two certain words are better than five, and an empty list is a good answer.
+My app turns the numbers into labels, so stay inside the range of the label you mean. Formality: ${FORMALITY_RANGES}. Attitude: ${ATTITUDE_RANGES}. A slightly formal word is 0.6 to 0.7, not 0.5.
 Values in between are fine for the two numbers. They must agree with "cambridge_labels" when there are any.
 
 "current" shows what I already have. Leave those fields out unless mine is clearly wrong.

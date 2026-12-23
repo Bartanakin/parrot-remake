@@ -24,6 +24,10 @@ test("Cambridge labels place a word; unlabelled scales stay unknown", () => {
 
 test("each named area's centre maps back to itself", () => {
   for (let i = 0; i < 5; i++) assert.equal(levelOf(levelCentre(i)), i);
+  // On the line between two areas: the higher one, also where division isn't exact (0.6 / 0.4).
+  assert.deepEqual([-0.6, -0.2, 0.2, 0.6].map(levelOf), [1, 2, 3, 4]);
+  assert.deepEqual([-0.61, -0.21, 0.19, 0.59].map(levelOf), [0, 1, 2, 3]);
+  assert.equal(toneText({ formality: 0.6, attitude: 0 }), "Formal · Neutral");
   assert.equal(levelOf(-1), 0);
   assert.equal(levelOf(1), 4);
 });

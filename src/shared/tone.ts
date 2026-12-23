@@ -9,7 +9,15 @@ export const ATTITUDE = ["Offensive", "Disapproving", "Neutral", "Approving", "A
 
 /** The middle of each named area: -0.8, -0.4, 0, 0.4, 0.8. */
 export const levelCentre = (i: number) => (i - 2) * 0.4;
-export const levelOf = (v: number) => Math.max(0, Math.min(4, Math.round(v / 0.4) + 2));
+/**
+ * The areas meet at -0.6, -0.2, 0.2 and 0.6; a value on the line belongs to the higher one (0.6 is Formal).
+ * The tiny extra is needed because 0.6 / 0.4 comes out just under 1.5 in floating point.
+ */
+export const levelOf = (v: number) => Math.max(0, Math.min(4, Math.round(v / 0.4 + 1e-9) + 2));
+
+/** The same limits in words, for AI. */
+export const FORMALITY_RANGES = "below -0.6 vulgar; -0.6 to -0.2 informal; -0.2 to 0.2 casual; 0.2 to 0.6 standard; 0.6 and above formal";
+export const ATTITUDE_RANGES = "below -0.6 offensive; -0.6 to -0.2 disapproving; -0.2 to 0.2 neutral; 0.2 to 0.6 approving; 0.6 and above admiring";
 export const clampTone = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** Reads Cambridge's usage labels. Most words have none, and many cover one scale only. */
