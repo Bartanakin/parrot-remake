@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { acceptedOps, exportForAi, hasGaps, readAnswer } from "./aifill.ts";
+import { applyOps, emptyStore } from "./store.ts";
+import type { Op, WordDraft } from "./types.ts";
+
+const at = "2026-12-23T10:00:00Z";
+const draft = (id: string, labels: string[] = []): WordDraft => ({
+  id, headword: id, definition: `meaning of ${id}`, grammar: [], examples: ["one", "two", "three"], polish: [], url: "u", labels,
+});
+const fresh = () =>
+  applyOps(emptyStore(), [
+    { type: "addWord", at, word: draft("nosy", ["disapproving"]) },
+    { type: "addWord", at, word: draft("bank") },
+    { type: "setPolish", at, wordId: "bank", text: "brzeg" },
+    { type: "setContext", at, wordId: "bank", text: "my private note" },
+  ] as Op[]);
+
+test("the export has the words and what is filled in, but not your private notes", () => {
+  const store = fresh();
+  const text = exportForAi(Object.values(store.words));
+  const rows = JSON.parse(text.slice(text.indexOf("Words (2):") + 10));
+  assert.deepEqual(rows.map((r: { id: string }) => r.id), ["nosy", "bank"]);
+  assert.deepEqual(rows[1].current, { polish: "brzeg" });
+  assert.deepEqual(rows[0].cambridge_labels, ["disapproving"]);
+  assert.equal(rows[0].examples.length, 2);
+  assert.ok(!text.includes("private note"));
+});
+
+test("suggestions fill gaps by default and never replace your text unasked", () => {
+  const store = fresh();
+  const answer = 'Sure [here you go]:\n```json\n[{"id":"nosy","polish":" wścibski ","hint":"character","formality":-0.3,"attitude":-0.4},{"id":"bank","polish":"bank","hint":"","formality":"x"},{"id":"made-up","polish":"?"}]\n```\nAnything else?';
+  const { suggestions, unknown } = readAnswer(store, "list-1", answer);
+  assert.equal(unknown, 1);
+  assert.deepEqual(suggestions.map((s) => [s.wordId, s.field, s.accepted]), [
+    ["nosy", "polish", true],
+    ["nosy", "hint", true],
+    ["nosy", "tone", true],
+    ["bank", "polish", false],
+  ]);
+  applyOps(store, acceptedOps(suggestions, at));
+  assert.equal(store.words.nosy.myPolish, "wścibski");
+  assert.deepEqual(store.words.nosy.myTone, { formality: -0.3, attitude: -0.4 });
+  assert.equal(store.words.bank.myPolish, "brzeg");
+  assert.equal(hasGaps(store.words.nosy), false);
+  assert.equal(hasGaps(store.words.bank), true);
+  // The same answer again has nothing new for the word that is now filled in.
+  assert.deepEqual(readAnswer(store, "list-1", answer).suggestions.map((s) => s.wordId), ["bank"]);
+});
+
+test("a wrapped answer works; a cut-off or unrelated one is refused", () => {
+  const store = fresh();
+  assert.equal(readAnswer(store, "list-1", '{"words":[{"id":"nosy","hint":"character"}]}').suggestions.length, 1);
+  assert.equal(readAnswer(store, "list-1", '{"id":"nosy","hint":"character"}').suggestions.length, 1);
+  assert.throws(() => readAnswer(store, "list-1", '[{"id":"nosy","polish":"wści'), /cut off/);
+  assert.throws(() => readAnswer(store, "list-1", "I can't help with that."), /JSON/);
+  assert.deepEqual(readAnswer(store, "other-list", '[{"id":"nosy","hint":"x"}]'), { suggestions: [], unknown: 1 });
+});

@@ -38,9 +38,9 @@ function persist() {
   localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
 }
 
-export function commit(op: Op) {
-  applyOp(store, op);
-  pending.push(op);
+export function commit(...ops: Op[]) {
+  for (const op of ops) applyOp(store, op);
+  pending.push(...ops);
   persist();
   notify();
   scheduleSync();

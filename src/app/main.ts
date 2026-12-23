@@ -1,6 +1,7 @@
 import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
+import { acceptedOps, BATCH, exportForAi, hasGaps, readAnswer, type Suggestion } from "../shared/aifill.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
 import type { Word, WordList } from "../shared/types.ts";
@@ -16,6 +17,7 @@ type View =
   | { name: "learnt" }
   | { name: "scratch" }
   | { name: "list"; listId: string }
+  | { name: "aifill"; listId: string }
   | { name: "settings"; from?: View };
 
 const MODES: { id: Mode; icon: string; label: string; hint: string }[] = [
@@ -487,8 +489,119 @@ function listView(listId: string): string {
   return `${header(list.name)}<main>
     <p><button class="link" data-act="rename" data-id="${esc(listId)}">Rename list</button>
        <button class="link danger" data-act="deletelist" data-id="${esc(listId)}">Delete list</button></p>
+    ${words.length ? `<p><button class="secondary" data-act="aifill" data-id="${esc(listId)}">🤖 Fill in with AI</button></p>` : ""}
     ${words.length > 1 ? sortMenu("word", WORD_SORTS, wordSort) : ""}
     ${wordRows(words, false)}</main>`;
+}
+
+/* Filling in Polish, hints and tone with any AI: copy the words out, paste its answer back, tick what you like. */
+const freshFill = () => ({ batch: 0, all: false, answer: "", error: "", unknown: 0, suggestions: undefined as Suggestion[] | undefined });
+let fill = freshFill();
+
+function fillWords(listId: string): { words: Word[]; batches: number; total: number } {
+  const words = wordsInList(getStore(), listId).filter((w) => fill.all || hasGaps(w));
+  const batches = Math.max(1, Math.ceil(words.length / BATCH));
+  fill.batch = Math.min(fill.batch, batches - 1);
+  return { words: words.slice(fill.batch * BATCH, (fill.batch + 1) * BATCH), batches, total: words.length };
+}
+
+function suggestionRow(s: Suggestion, i: number): string {
+  const label = { polish: "🇵🇱 Polish", hint: "💬 Hint", tone: "🎨 Tone" }[s.field];
+  const old = typeof s.replaces === "string" ? s.replaces : s.replaces && toneText(s.replaces);
+  const chip = s.tone && `<span class="tone-chip"><i style="background:${toneColour(s.tone)}"></i>${esc(toneText(s.tone))}</span>`;
+  return `<div class="fill-row">
+    <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
+    <div>${chip ?? `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}
+      ${old ? `<small class="muted">Replaces yours: ${esc(old)}</small>` : ""}</div>
+  </div>`;
+}
+
+function fillView(listId: string): string {
+  const store = getStore();
+  const list = store.lists.find((l) => l.id === listId);
+  if (!list) return home();
+  const back = `<p><button class="link" data-act="list" data-id="${esc(listId)}">← Back to ${esc(list.name)}</button></p>`;
+  if (fill.suggestions) {
+    const rows = fill.suggestions.map((s, i) => ({ s, i })).filter(({ s }) => store.words[s.wordId]);
+    const ticked = rows.filter(({ s }) => s.accepted).length;
+    return `${header("Check the suggestions")}<main>${back}
+      <p>Untick what you don't want, and edit the text if you like. Suggestions that would replace something of yours start unticked.</p>
+      ${fill.unknown ? `<p class="muted">Skipped ${fill.unknown} item(s) that don't match a word in this list.</p>` : ""}
+      ${rows.length ? "" : `<p>There is nothing new in this answer.</p>`}
+      ${[...new Set(rows.map(({ s }) => s.wordId))]
+        .map((id) => {
+          const w = store.words[id];
+          return `<section class="panel fill-word"><p><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.definition)}</span></p>
+            ${rows.filter(({ s }) => s.wordId === id).map(({ s, i }) => suggestionRow(s, i)).join("")}</section>`;
+        })
+        .join("")}
+      <div class="actions"><button class="secondary" data-act="fillagain">Back</button>
+        <button data-act="fillsave" ${ticked ? "" : "disabled"}>Save ${ticked} ticked</button></div>
+    </main>`;
+  }
+  const { words, batches, total } = fillWords(listId);
+  const range = (b: number) => `${b * BATCH + 1}–${Math.min(total, (b + 1) * BATCH)}`;
+  return `${header("Fill in with AI")}<main>${back}
+    <div class="panel"><h3>1. Give the words to an AI</h3>
+      <p>Copy the text into any AI chat, or download it as a file for an AI agent. It asks for your Polish translation, hint and tone. Your context notes and photos are not included.</p>
+      <p><label class="fill-check"><input type="checkbox" data-fill-all ${fill.all ? "checked" : ""}> Include words that are already filled in</label></p>
+      ${batches > 1 ? `<p><label class="sort">Words <select data-fill-batch>${Array.from({ length: batches }, (_, b) => `<option value="${b}" ${b === fill.batch ? "selected" : ""}>${range(b)}</option>`).join("")}</select> of ${total}</label></p>` : ""}
+      ${
+        words.length
+          ? `<p><button data-act="fillcopy">📋 Copy ${words.length} word${words.length === 1 ? "" : "s"}</button> <button class="secondary" data-act="filldownload">⬇ Download file</button></p>`
+          : `<p class="ok">Every word in this list is already filled in.</p>`
+      }
+    </div>
+    <div class="panel"><h3>2. Bring its answer back</h3>
+      <p>Paste the answer, or open the file an AI agent wrote.</p>
+      <textarea data-fill-answer data-keep="1" rows="6" placeholder="[{&quot;id&quot;: …" aria-label="The AI's answer">${esc(fill.answer)}</textarea>
+      ${fill.error ? `<p class="error-box">⚠ ${esc(fill.error)}</p>` : ""}
+      <p class="photo-buttons"><button data-act="fillread">Check the suggestions</button>
+        <label class="button secondary">📂 Open answer file<input type="file" accept=".json,.md,.txt,application/json,text/*" data-fill-file hidden /></label>
+        <span class="muted">Nothing is saved yet.</span></p>
+    </div></main>`;
+}
+
+function fillAction(act: string, listId: string) {
+  switch (act) {
+    case "fillcopy": {
+      const { words } = fillWords(listId);
+      navigator.clipboard.writeText(exportForAi(words)).then(
+        () => toast(`Copied ${words.length} word${words.length === 1 ? "" : "s"}. Paste them into your AI chat.`),
+        () => toast("The browser didn't allow copying. Use Download file instead."),
+      );
+      return;
+    }
+    case "filldownload": {
+      const name = getStore().lists.find((l) => l.id === listId)?.name ?? "words";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([exportForAi(fillWords(listId).words)], { type: "text/markdown" }));
+      a.download = `parrot-${name.replace(/[^\p{L}\p{N}]+/gu, "-")}${fill.batch ? `-${fill.batch + 1}` : ""}.md`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      return;
+    }
+    case "fillread":
+      try {
+        if (!fill.answer.trim()) throw new Error("Paste the AI's answer first.");
+        Object.assign(fill, readAnswer(getStore(), listId, fill.answer), { error: "" });
+      } catch (e) {
+        fill.error = (e as Error).message;
+        return render();
+      }
+      return go(view);
+    case "fillagain":
+      fill.suggestions = undefined;
+      return go(view);
+    case "fillsave": {
+      const ops = acceptedOps(fill.suggestions ?? [], now());
+      if (!ops.length) return toast("Nothing to save: tick at least one suggestion that isn't empty.");
+      fill = freshFill();
+      commit(...ops);
+      go({ name: "list", listId });
+      return toast(`Saved ${ops.length} suggestion${ops.length === 1 ? "" : "s"}`);
+    }
+  }
 }
 
 function learntView(): string {
@@ -563,6 +676,7 @@ function render() {
     view.name === "home" ? home()
     : view.name === "review" ? review(view)
     : view.name === "list" ? listView(view.listId)
+    : view.name === "aifill" ? fillView(view.listId)
     : view.name === "learnt" ? learntView()
     : view.name === "scratch" ? scratchView()
     : settings(view.from);
@@ -659,6 +773,16 @@ app.addEventListener("click", (e) => {
   }
   const id = el.dataset.id;
   switch (el.dataset.act) {
+    case "aifill":
+      fill = freshFill();
+      return go({ name: "aifill", listId: id! });
+    case "fillcopy":
+    case "filldownload":
+    case "fillread":
+    case "fillagain":
+    case "fillsave":
+      if (view.name === "aifill") fillAction(el.dataset.act, view.listId);
+      return;
     case "home": return go({ name: "home" });
     case "settings": return go({ name: "settings", from: view.name === "home" || view.name === "settings" ? undefined : view });
     case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
@@ -737,6 +861,14 @@ app.addEventListener("change", (e) => {
     const w = getStore().words[input.dataset.context];
     if (w && (w.myContext ?? "") !== input.value.trim()) commit({ type: "setContext", at: now(), wordId: w.id, text: input.value });
   }
+  if (input.dataset.fillFile !== undefined && input.files?.[0]) {
+    void input.files[0].text().then((text) => {
+      if (view.name !== "aifill") return;
+      fill.answer = text;
+      fillAction("fillread", view.listId);
+    });
+    return;
+  }
   if (input.dataset.photoFor && input.files?.length) return startPhotos(input.dataset.photoFor, [...input.files]);
   if (input.dataset.sort === "word") {
     wordSort = input.value as WordSort;
@@ -756,6 +888,29 @@ app.addEventListener("change", (e) => {
   if (input.name === "mode") {
     reviewMode = input.value as Mode;
     localStorage.setItem("parrot.mode", reviewMode);
+    render();
+  }
+});
+
+// Keep what you type or tick on the "Fill in with AI" screen, so a redraw doesn't lose it.
+app.addEventListener("input", (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset.fillAnswer !== undefined) fill.answer = el.value;
+  if (el.dataset.fillText) fill.suggestions![Number(el.dataset.fillText)].text = el.value;
+  if (el.dataset.fillTick) {
+    fill.suggestions![Number(el.dataset.fillTick)].accepted = el.checked;
+    const ticked = fill.suggestions!.filter((s) => s.accepted).length;
+    const save = app.querySelector<HTMLButtonElement>("[data-act=fillsave]")!;
+    save.textContent = `Save ${ticked} ticked`;
+    save.disabled = !ticked;
+  }
+  if (el.dataset.fillAll !== undefined) {
+    fill.all = el.checked;
+    fill.batch = 0;
+    render();
+  }
+  if (el.dataset.fillBatch !== undefined) {
+    fill.batch = Number(el.value);
     render();
   }
 });

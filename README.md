@@ -56,6 +56,10 @@ To use it on the phone, it needs an HTTPS address. Host the `dist/app` folder on
 
 Sign in at <https://platform.claude.com>, create an API key, and paste it in the app's **Settings** on each device where you want **More context**. A request costs about a cent.
 
+### 6. Filling in fields with an AI agent (optional)
+
+Open a list → **Fill in with AI** → copy the words or download them as a file. Paste the AI's answer (or open its answer file) in the same place, tick what you like and save. Agents that support skills can use `.claude/skills/parrot-fill-in/SKILL.md`; Claude Code finds it by itself in this folder.
+
 ## Development
 
 | Command | What it does |
