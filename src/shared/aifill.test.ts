@@ -37,7 +37,7 @@ test("suggestions fill gaps by default and never replace your text unasked", () 
     ["nosy", "tone", true],
     ["bank", "polish", false],
   ]);
-  applyOps(store, acceptedOps(suggestions, at));
+  applyOps(store, acceptedOps(store, suggestions, at));
   assert.equal(store.words.nosy.myPolish, "wścibski"); // one translation, though the AI gave two
   assert.equal(store.words.nosy.myHint, undefined); // a hint from the AI is ignored
   assert.deepEqual(store.words.nosy.myTone, { formality: -0.3, attitude: -0.4 });
@@ -55,4 +55,24 @@ test("a wrapped answer works; a cut-off or unrelated one is refused", () => {
   assert.throws(() => readAnswer(store, "list-1", '[{"id":"nosy","polish":"wści'), /cut off/);
   assert.throws(() => readAnswer(store, "list-1", "I can't help with that."), /JSON/);
   assert.deepEqual(readAnswer(store, "other-list", '[{"id":"nosy","polish":"x"}]'), { suggestions: [], unknown: 1 });
+});
+
+test("similar words are read one by one, incomplete ones are dropped, and saving keeps earlier ones", () => {
+  const store = fresh();
+  const good = (word: string) => ({ word, note: `about ${word}`, formality: -0.4, attitude: -0.4 });
+  const similar = [good("prying"), good("Prying"), good("nosy"), { ...good("no note"), note: "" }, { ...good("no place"), attitude: undefined }, "text", good("snoopy")];
+  const read = () => readAnswer(store, "list-1", JSON.stringify([{ id: "nosy", similar }])).suggestions;
+  const first = read();
+  assert.deepEqual(first.map((s) => [s.field, s.similar?.word]), [["similar", "prying"], ["similar", "snoopy"]]);
+  first[1].accepted = false;
+  applyOps(store, acceptedOps(store, first, at));
+  assert.deepEqual(store.words.nosy.similar?.map((s) => s.word), ["prying"]);
+  const second = read();
+  assert.deepEqual(second.map((s) => s.similar?.word), ["snoopy"]);
+  applyOps(store, acceptedOps(store, second, at));
+  assert.deepEqual(store.words.nosy.similar?.map((s) => s.word), ["prying", "snoopy"]);
+  // Saving the word again from Cambridge keeps them, and the next export names them.
+  applyOps(store, [{ type: "addWord", at, word: draft("nosy") }]);
+  assert.equal(store.words.nosy.similar?.length, 2);
+  assert.match(exportForAi([store.words.nosy]), /"similar":\["prying","snoopy"\]/);
 });

@@ -14,7 +14,11 @@ const fromFraction = (f: number) => clampTone((f - 0.5) / 0.46);
 export interface Neighbour {
   text: string;
   tone: Tone;
+  /** Similar words get a number, matching the list under the map, and are always shown. */
+  number?: number;
 }
+
+type Label = "above" | "below" | "right" | "left" | "none";
 
 export interface ToneMapOptions {
   headword: string;
@@ -39,28 +43,41 @@ function place(n: HTMLElement, t: Partial<Tone>) {
   if (t.attitude !== undefined) n.style.top = `${toPercent(-t.attitude)}%`;
 }
 
-/** The nearest words that fit without covering each other, the dot or the axis labels. */
-function pickNeighbours(tone: Partial<Tone>, all: Neighbour[]): Neighbour[] {
-  if (tone.formality === undefined || tone.attitude === undefined) return [];
+/** Which words to show, and where each one's text fits without covering the others, the dot or the axis labels. */
+function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
+  const here: Tone = { formality: tone.formality ?? 0, attitude: tone.attitude ?? 0 };
+  // Without a place of its own, a word has no "nearest" words from the list, only similar ones.
+  if (tone.formality === undefined || tone.attitude === undefined) all = all.filter((n) => n.number);
+  // Measured on a narrow phone; on a wider map there is only more room.
   const W = 320;
   const H = 280;
+  const width = (text: string) => text.length * 6.6 + 4;
   type Box = [x: number, y: number, w: number, h: number];
-  const at = (t: Tone, w: number, h: number, dy = 0): Box => [(toPercent(t.formality) / 100) * W - w / 2, (toPercent(-t.attitude) / 100) * H - h / 2 + dy, w, h];
-  const taken: Box[] = [at(tone as Tone, 44, 44)];
-  FORMALITY.forEach((_, i) => taken.push(at({ formality: levelCentre(i), attitude: 0 }, 62, 18, 11)));
+  const at = (t: Tone, w: number, h: number, dx = 0, dy = 0): Box => [(toPercent(t.formality) / 100) * W - w / 2 + dx, (toPercent(-t.attitude) / 100) * H - h / 2 + dy, w, h];
+  const taken: Box[] = [at(here, 28, 28)];
+  FORMALITY.forEach((l, i) => taken.push(at({ formality: levelCentre(i), attitude: 0 }, width(l), 15, 0, 11)));
   // "Neutral" sits above the line, the others beside their point.
-  ATTITUDE.forEach((_, i) => taken.push([W / 2, (toPercent(-levelCentre(i)) / 100) * H - (i === 2 ? 18 : 9), 84, 18]));
+  ATTITUDE.forEach((l, i) => taken.push(at({ formality: 0, attitude: levelCentre(i) }, width(l), 15, 7 + width(l) / 2, i === 2 ? -10 : 0)));
+  for (const n of all) if (n.number) taken.push(at(n.tone, 18, 18));
   const free = (b: Box) => b[0] >= 0 && b[0] + b[2] <= W && taken.every((t) => b[0] >= t[0] + t[2] || t[0] >= b[0] + b[2] || b[1] >= t[1] + t[3] || t[1] >= b[1] + b[3]);
-  const dist = (n: Neighbour) => Math.hypot(n.tone.formality - tone.formality!, n.tone.attitude - tone.attitude!);
-  const picked: Neighbour[] = [];
+  const dist = (n: Neighbour) => Math.hypot(n.tone.formality - here.formality, n.tone.attitude - here.attitude);
+  const shown: [Neighbour, Label][] = [];
   for (const n of [...all].sort((a, b) => dist(a) - dist(b))) {
-    if (picked.length >= 6) break;
-    const box = at(n.tone, n.text.length * 6.5 + 6, 20, -9);
-    if (n.text.length > 18 || !free(box)) continue;
-    taken.push(box);
-    picked.push(n);
+    const w = width(n.text);
+    const spots: [Label, Box][] = n.number
+      ? [
+          ["above", at(n.tone, w, 15, 0, -17)],
+          ["right", at(n.tone, w, 15, 11 + w / 2, 0)],
+          ["left", at(n.tone, w, 15, -11 - w / 2, 0)],
+          ["below", at(n.tone, w, 15, 0, 17)],
+        ]
+      : [["above", at(n.tone, w, 20, 0, -9)]];
+    const spot = spots.find(([, box]) => free(box));
+    if (spot) taken.push(spot[1]);
+    if (n.number) shown.push([n, spot?.[0] ?? "none"]);
+    else if (spot && n.text.length <= 18 && shown.length < 6) shown.push([n, "above"]);
   }
-  return picked;
+  return shown;
 }
 
 export function createToneMap(options: ToneMapOptions): HTMLElement {
@@ -78,9 +95,13 @@ export function createToneMap(options: ToneMapOptions): HTMLElement {
     return l;
   });
   map.append(...formality, ...attitude);
-  for (const n of pickNeighbours(tone, options.neighbours ?? [])) {
-    const word = node("span", "tone-neighbour", n.text);
+  for (const [n, label] of layOut(tone, options.neighbours ?? [])) {
+    const word = node("span", n.number ? "tone-similar" : "tone-neighbour", n.number ? String(n.number) : n.text);
     word.setAttribute("aria-hidden", "true");
+    if (n.number) {
+      word.style.background = toneColour(n.tone);
+      if (label !== "none") word.append(node("span", `tone-similar-text tone-similar-${label}`, n.text));
+    }
     place(word, n.tone);
     map.append(word);
   }

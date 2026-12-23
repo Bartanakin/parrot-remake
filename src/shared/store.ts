@@ -118,6 +118,11 @@ export function applyOp(store: Store, op: Op): void {
       else delete word.myTone;
       word.updatedAt = op.at;
       break;
+    case "setSimilar":
+      if (!word) break;
+      word.similar = op.similar;
+      word.updatedAt = op.at;
+      break;
     case "addPhoto":
       if (!word) break;
       word.photos ??= [];

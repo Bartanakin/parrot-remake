@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { cleanSimilar } from "../shared/similar.ts";
 import type { AiContext, Word } from "../shared/types.ts";
 
 /** "More context" from Claude. Loaded only when first used. */
@@ -36,6 +37,18 @@ const ContextSchema = z.object({
         .describe("-1 to 1: what the word itself conveys about its subject. -0.8 offensive; -0.4 disapproving; 0 neutral; 0.4 approving; 0.8 admiring, strong praise. Most words are near 0"),
     })
     .describe("Where this exact meaning sits on two scales. Must agree with Cambridge's usage labels when given"),
+  similar: z
+    .array(
+      z.object({
+        word: z.string(),
+        formality: z.number().describe("Same scale as tone.formality"),
+        attitude: z.number().describe("Same scale as tone.attitude"),
+        note: z.string().describe("At most 12 words in English: how it differs from the given word"),
+      }),
+    )
+    .describe(
+      "0-5 words or phrases with this exact meaning, in real use today, but at a different place on the two scales, e.g. for 'trifle with': 'toy with', 'mess with'. Vulgar ones are fine. Leave out any word whose meaning or place you doubt: fewer certain ones are better, and an empty list is a good answer",
+    ),
 });
 
 const SYSTEM = `You help an advanced Polish learner of English understand vocabulary deeply.
@@ -71,7 +84,7 @@ export async function moreContext(word: Word): Promise<AiContext> {
     });
     if (response.stop_reason === "refusal") throw new AiError("Claude declined this request.");
     if (!response.parsed_output) throw new AiError("Claude's answer was cut short. Try again.");
-    return { ...response.parsed_output, generatedAt: new Date().toISOString() };
+    return { ...response.parsed_output, similar: cleanSimilar(response.parsed_output.similar, word.headword), generatedAt: new Date().toISOString() };
   } catch (e) {
     if (e instanceof AiError) throw e;
     if (e instanceof Anthropic.AuthenticationError) throw new AiError("Your Anthropic API key was rejected. Check it in Settings.");

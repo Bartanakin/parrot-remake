@@ -1,12 +1,14 @@
 import { clampTone, toneOf } from "./tone.ts";
-import type { Op, Store, Tone, Word } from "./types.ts";
+import { cleanSimilar, mergeSimilar, sameWord, similarOf } from "./similar.ts";
+import type { Op, SimilarWord, Store, Tone, Word } from "./types.ts";
 
 /**
  * Filling in your own fields with help from any AI: a text to give it, and a reader for its answer.
  * Nothing is saved from here: the app shows the suggestions first.
  */
 
-export const BATCH = 50;
+/** Small enough for a chat to answer in full, with similar words included. */
+export const BATCH = 25;
 
 export const hasFullTone = (w: Word) => {
   const t = toneOf(w);
@@ -23,12 +25,13 @@ Fields to suggest:
 - "polish": the ONE most natural Polish translation of exactly this meaning. No alternatives, synonyms or notes. "cambridge_polish" is often weak, so don't rely on it.
 - "formality": a number from -1 to 1. -0.8 vulgar, -0.4 informal (not for formal writing), 0 casual (everyday, like most phrasal verbs), 0.4 standard (a bit stilted in casual talk, like "continue"), 0.8 formal or specialised.
 - "attitude": a number from -1 to 1. -0.8 offensive, -0.4 disapproving, 0 neutral, 0.4 approving, 0.8 admiring. Most words are 0.
+- "similar": up to 5 words or phrases close in meaning to this one but at a DIFFERENT place on these two scales, e.g. for "trifle with": "toy with", "mess with". Each needs "word", its own "formality" and "attitude", and "note": at most 12 words in English on how it differs. They must share this exact meaning and be in real use today. Vulgar ones are fine. If you have any doubt about a word, its meaning or its place, leave it out: two certain words are better than five, and an empty list is a good answer.
 Values in between are fine for the two numbers. They must agree with "cambridge_labels" when there are any.
 
 "current" shows what I already have. Leave those fields out unless mine is clearly wrong.
 
 Answer with ONLY a JSON array, one object per word, copying "id" exactly:
-[{"id": "...", "polish": "...", "formality": 0, "attitude": 0}]`;
+[{"id": "...", "polish": "...", "formality": 0, "attitude": 0, "similar": [{"word": "...", "formality": 0, "attitude": 0, "note": "..."}]}]`;
 
 /** The text to paste into an AI chat, or to save as a file for an AI agent. Personal notes and photos stay out of it. */
 export function exportForAi(words: Word[]): string {
@@ -40,6 +43,7 @@ export function exportForAi(words: Word[]): string {
       current.formality = Number(t.formality!.toFixed(2));
       current.attitude = Number(t.attitude!.toFixed(2));
     }
+    if (similarOf(w).length) current.similar = similarOf(w).map((s) => s.word);
     return JSON.stringify({
       id: w.id,
       word: w.headword,
@@ -57,10 +61,12 @@ export function exportForAi(words: Word[]): string {
 
 export interface Suggestion {
   wordId: string;
-  field: "polish" | "tone";
+  field: "polish" | "tone" | "similar";
   /** The Polish translation; you can edit it before saving. */
   text: string;
   tone?: Tone;
+  /** One suggestion per similar word, so each can be ticked by itself. */
+  similar?: SimilarWord;
   /** What you have now, if the suggestion would replace it. */
   replaces?: string | Tone;
   accepted: boolean;
@@ -93,7 +99,7 @@ export function readAnswer(store: Store, listId: string, answer: string): { sugg
   const json = findJson(answer) as Record<string, unknown> | unknown[];
   const rows = Array.isArray(json) ? json : (Object.values(json).find(Array.isArray) ?? [json]);
   const suggestions = new Map<string, Suggestion>();
-  const add = (s: Suggestion) => suggestions.set(`${s.wordId}|${s.field}`, s);
+  const add = (s: Suggestion) => suggestions.set(`${s.wordId}|${s.field}|${s.similar?.word.toLowerCase() ?? ""}`, s);
   let unknown = 0;
   for (const row of rows as unknown[]) {
     if (!row || typeof row !== "object") continue;
@@ -106,6 +112,10 @@ export function readAnswer(store: Store, listId: string, answer: string): { sugg
     const mine = w.myPolish;
     const text = typeof r.polish === "string" ? onePolish(r.polish.replace(/\s+/g, " ").trim().slice(0, 200), w.headword) : "";
     if (text && text !== mine) add({ wordId: w.id, field: "polish", text, replaces: mine, accepted: !mine });
+    for (const similar of cleanSimilar(r.similar, w.headword)) {
+      if (similarOf(w).some((s) => sameWord(s.word, similar.word))) continue;
+      add({ wordId: w.id, field: "similar", text: "", similar, accepted: true });
+    }
     const now = toneOf(w);
     const num = (v: unknown, known?: number) => (typeof v === "number" && Number.isFinite(v) ? clampTone(v) : known);
     const formality = num(r.formality, now.formality);
@@ -127,11 +137,21 @@ export function readAnswer(store: Store, listId: string, answer: string): { sugg
 }
 
 /** The changes for the ticked suggestions. */
-export function acceptedOps(suggestions: Suggestion[], at: string): Op[] {
-  return suggestions.flatMap((s): Op[] => {
+export function acceptedOps(store: Store, suggestions: Suggestion[], at: string): Op[] {
+  const similar = new Map<string, SimilarWord[]>();
+  for (const s of suggestions) {
+    if (s.accepted && s.similar) similar.set(s.wordId, [...(similar.get(s.wordId) ?? []), s.similar]);
+  }
+  const ops = suggestions.flatMap((s): Op[] => {
     if (!s.accepted) return [];
+    if (s.field === "similar") return []; // saved per word, below
     if (s.field === "tone") return s.tone ? [{ type: "setTone", at, wordId: s.wordId, tone: s.tone }] : [];
     if (!s.text.trim()) return [];
     return [{ type: "setPolish", at, wordId: s.wordId, text: s.text }];
   });
+  for (const [wordId, extra] of similar) {
+    const w = store.words[wordId];
+    if (w) ops.push({ type: "setSimilar", at, wordId, similar: mergeSimilar(similarOf(w), extra) });
+  }
+  return ops;
 }

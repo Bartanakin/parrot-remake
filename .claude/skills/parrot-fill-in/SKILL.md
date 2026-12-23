@@ -1,6 +1,6 @@
 ---
 name: parrot-fill-in
-description: Suggests one Polish translation and the tone (formality, attitude) for words exported from the Parrot vocabulary app, and writes an answer file that Parrot can read back. Use when the user gives you a Parrot export (a parrot-*.md file, or text ending in a "Words (N):" JSON list) or asks to fill in, translate or suggest fields for their Parrot words.
+description: Suggests one Polish translation, the tone (formality, attitude) and similar words for words exported from the Parrot vocabulary app, and writes an answer file that Parrot can read back. Use when the user gives you a Parrot export (a parrot-*.md file, or text ending in a "Words (N):" JSON list) or asks to fill in, translate or suggest fields for their Parrot words.
 ---
 
 # Filling in Parrot words
@@ -17,7 +17,7 @@ before anything is saved. You only write suggestions; you never touch the app or
    copy `cambridge_polish` across.
 3. Write the answer next to the export, as `<export name>-answer.json`.
 4. Check the file: it parses as JSON, every `id` is copied exactly from the export, no word is missing
-   or repeated, and both numbers are between -1 and 1.
+   or repeated, every number is between -1 and 1, and every similar word has all four keys.
 5. Tell the user where the file is and to open it in Parrot (**Fill in with AI** → **Open answer file**).
    List the few words you were least sure about, with the reason. Don't print the whole answer.
 
@@ -44,7 +44,10 @@ A JSON array and nothing else:
 
 ```json
 [
-  { "id": "ID_00012345_01", "polish": "wścibski", "formality": -0.2, "attitude": -0.4 }
+  { "id": "ID_00012345_01", "polish": "wścibski", "formality": -0.3, "attitude": -0.4,
+    "similar": [
+      { "word": "inquisitive", "formality": 0.5, "attitude": 0, "note": "curious; not necessarily a criticism" }
+    ] }
 ]
 ```
 
@@ -87,3 +90,19 @@ only `id` is left in it.
   similar words consistently: *commence* is more formal than *begin*.
 - Agree with `cambridge_labels`. A label usually covers one scale only, so judge the other yourself.
   *humorous* and *old-fashioned* say nothing about either scale.
+
+### `similar`
+Up to 5 words or phrases close in meaning but at a **different place** on the two scales, so the user can see
+what changes with the choice of word. Each has `word`, its own `formality` and `attitude`, and `note`.
+
+**If a word is iffy, leave it out.** Two certain words are better than five, and `[]` is a good answer.
+Before including one, check that:
+- it can replace the saved word in at least one of its examples without changing what happens;
+- people really use it today, and you're sure of its place on both scales;
+- it isn't at practically the same place as the saved word or another similar word.
+
+Don't try to fill every category; gaps are normal. Vulgar and offensive words are welcome where they are really used.
+`note` is at most 12 English words on how it differs, not a definition. If `current` lists similar words,
+suggest only new ones.
+
+Example, for *trifle with* (someone): *toy with* (0.4, -0.4), *mess with* (-0.4, -0.4), *fuck with* (-0.8, -0.4).

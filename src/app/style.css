@@ -157,3 +157,9 @@ textarea[data-fill-answer] { width: 100%; padding: 8px 10px; border: 1px solid v
 .fill-row .tone-chip { margin-left: 0; font-size: 14px; color: var(--ink); }
 .fill-map { grid-column: 1 / -1; }
 .fill-row button.link { font-size: 14px; margin: 0 8px; }
+.tone h4.similar-head { margin: 16px 0 4px; }
+ul.similar { list-style: none; padding: 0; margin: 0; }
+ul.similar li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
+ul.similar li > i { flex: none; width: 20px; height: 20px; border-radius: 50%; color: #fff; font: 700 12px/20px system-ui, sans-serif; text-align: center; }
+ul.similar li > div { flex: 1; min-width: 0; }
+ul.similar button.link { margin: 0; padding: 4px 6px; }

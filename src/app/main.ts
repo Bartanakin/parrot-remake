@@ -2,9 +2,10 @@ import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
 import { acceptedOps, BATCH, exportForAi, hasGaps, readAnswer, type Suggestion } from "../shared/aifill.ts";
+import { mergeSimilar, sameWord, similarOf } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
-import type { Word, WordList } from "../shared/types.ts";
+import type { SimilarWord, Word, WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
@@ -267,7 +268,24 @@ function toneSection(w: Word): string {
       ${w.myTone ? `<button class="link" data-act="resettone" data-id="${esc(w.id)}">Undo my placement</button>` : ""}
       ${w.labels?.length ? `<br><span class="muted">Cambridge: ${w.labels.map(esc).join(", ")}</span>` : ""}</p>
     <div data-tone-scene></div>
+    ${similarSection(w)}
   </section>`;
+}
+
+/** Words close in meaning but elsewhere on the map. AI suggestions, so labelled as such. */
+function similarSection(w: Word): string {
+  const similar = similarOf(w);
+  if (!similar.length) return "";
+  const store = getStore();
+  const row = (s: SimilarWord, i: number) => {
+    const saved = Object.values(store.words).some((o) => sameWord(o.headword, s.word));
+    const jotted = scratchItems(store).some((o) => sameWord(o.text, s.word));
+    return `<li><i style="background:${toneColour(s)}">${i + 1}</i>
+      <div><b>${esc(s.word)}</b> <small class="muted">${esc(toneText(s))}</small><br>${esc(s.note)}</div>
+      ${saved ? `<small class="ok">✓ In Parrot</small>` : jotted ? `<small class="muted">On scratch list</small>` : `<button class="link" data-act="jotsimilar" data-id="${esc(w.id)}" data-n="${i}" title="Add to the scratch list" aria-label="Add ${esc(s.word)} to the scratch list">📝</button>`}
+      <button class="link danger" data-act="rmsimilar" data-id="${esc(w.id)}" data-n="${i}" title="Remove" aria-label="Remove ${esc(s.word)}">✕</button></li>`;
+  };
+  return `<h4 class="similar-head">Similar words <small class="muted">suggested by AI</small></h4><ul class="similar">${similar.map(row).join("")}</ul>`;
 }
 
 /** Draws the maps of the words that are open. In a list that can be 200 words, so not the folded ones. */
@@ -280,7 +298,8 @@ function showTones() {
     const w = store.words[section.dataset.toneWord!];
     if (!w) continue;
     const tone = toneOf(w);
-    const neighbours: Neighbour[] = wordsInList(store, w.listId).flatMap((o) => {
+    const similar = similarOf(w);
+    const neighbours: Neighbour[] = similar.length ? similar.map((s, i) => ({ text: s.word, tone: s, number: i + 1 })) : wordsInList(store, w.listId).flatMap((o) => {
       const { formality, attitude } = toneOf(o);
       return o.id === w.id || o.headword === w.headword || formality === undefined || attitude === undefined ? [] : [{ text: o.headword, tone: { formality, attitude } }];
     });
@@ -506,12 +525,19 @@ function fillWords(listId: string): { words: Word[]; batches: number; total: num
 }
 
 function suggestionRow(s: Suggestion, i: number): string {
-  const label = { polish: "🇵🇱 Polish", tone: "🎨 Tone" }[s.field];
+  const label = { polish: "🇵🇱 Polish", tone: "🎨 Tone", similar: "🔀 Similar" }[s.field];
   const old = typeof s.replaces === "string" ? s.replaces : s.replaces && toneText(s.replaces);
   const chip =
     s.tone &&
     `<span class="tone-chip" data-fill-chip="${i}"><i style="background:${toneColour(s.tone)}"></i><span>${esc(toneText(s.tone))}</span></span>
      <button class="link" data-act="fillmap" data-id="${i}" aria-expanded="${fill.openMaps.has(i)}">${fill.openMaps.has(i) ? "Close map" : "Change"}</button>`;
+  if (s.similar) {
+    const { word, note } = s.similar;
+    return `<div class="fill-row">
+      <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
+      <div><b>${esc(word)}</b> <span class="tone-chip"><i style="background:${toneColour(s.similar)}"></i>${esc(toneText(s.similar))}</span><br><span class="muted">${esc(note)}</span></div>
+    </div>`;
+  }
   return `<div class="fill-row">
     <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
     <div>${chip ?? `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}
@@ -547,7 +573,7 @@ function fillView(listId: string): string {
   const range = (b: number) => `${b * BATCH + 1}–${Math.min(total, (b + 1) * BATCH)}`;
   return `${header("Fill in with AI")}<main>${back}
     <div class="panel"><h3>1. Give the words to an AI</h3>
-      <p>Copy the text into any AI chat, or download it as a file for an AI agent. It asks for one Polish translation and the tone. Your hints, context notes and photos are not included.</p>
+      <p>Copy the text into any AI chat, or download it as a file for an AI agent. It asks for one Polish translation, the tone and similar words. Your hints, context notes and photos are not included.</p>
       <p><label class="fill-check"><input type="checkbox" data-fill-all ${fill.all ? "checked" : ""}> Include words that are already filled in</label></p>
       ${batches > 1 ? `<p><label class="sort">Words <select data-fill-batch>${Array.from({ length: batches }, (_, b) => `<option value="${b}" ${b === fill.batch ? "selected" : ""}>${range(b)}</option>`).join("")}</select> of ${total}</label></p>` : ""}
       ${
@@ -633,12 +659,13 @@ function fillAction(act: string, listId: string) {
       fill.suggestions = undefined;
       return go(view);
     case "fillsave": {
-      const ops = acceptedOps(fill.suggestions ?? [], now());
+      const count = (fill.suggestions ?? []).filter((s) => s.accepted).length;
+      const ops = acceptedOps(getStore(), fill.suggestions ?? [], now());
       if (!ops.length) return toast("Nothing to save: tick at least one suggestion that isn't empty.");
       fill = freshFill();
       commit(...ops);
       go({ name: "list", listId });
-      return toast(`Saved ${ops.length} suggestion${ops.length === 1 ? "" : "s"}`);
+      return toast(`Saved ${count} suggestion${count === 1 ? "" : "s"}`);
     }
   }
 }
@@ -770,6 +797,9 @@ async function askAi(id: string) {
     const ai = await mod.moreContext(w);
     aiBusy.delete(id);
     commit({ type: "setAi", at: now(), wordId: id, ai });
+    // Your own selection stays; "Ask again" only adds to it.
+    const chosen = getStore().words[id]?.similar;
+    if (chosen && ai.similar?.length) commit({ type: "setSimilar", at: now(), wordId: id, similar: mergeSimilar(chosen, ai.similar) });
   } catch (e) {
     aiErrors.set(id, (e as Error).message ?? String(e));
   } finally {
@@ -838,6 +868,19 @@ app.addEventListener("click", (e) => {
     case "rmphoto":
       if (confirm("Remove this photo?")) removePhoto(id!, el.dataset.photo!);
       return;
+    case "rmsimilar": {
+      const w = getStore().words[id!];
+      if (w) commit({ type: "setSimilar", at: now(), wordId: w.id, similar: similarOf(w).filter((_, i) => i !== Number(el.dataset.n)) });
+      return;
+    }
+    case "jotsimilar": {
+      const w = getStore().words[id!];
+      const s = w && similarOf(w)[Number(el.dataset.n)];
+      if (!s) return;
+      const at = now();
+      commit({ type: "addScratch", at, item: { id: crypto.randomUUID(), text: s.word, note: `similar to “${w.headword}”`, addedAt: at } });
+      return toast(`“${s.word}” is on your scratch list`);
+    }
     case "resettone": return commit({ type: "setTone", at: now(), wordId: id!, tone: null });
     case "unscratch": return commit({ type: "removeScratch", at: now(), id: id! });
     case "list": return go({ name: "list", listId: id! });

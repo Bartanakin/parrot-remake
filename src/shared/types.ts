@@ -15,6 +15,7 @@ export interface AiContext {
   polishNote?: string;
   /** Claude's suggestion; missing in answers from before the map existed. */
   tone?: Tone;
+  similar?: SimilarWord[];
   generatedAt: string;
 }
 
@@ -22,6 +23,13 @@ export interface AiContext {
 export interface Tone {
   formality: number;
   attitude: number;
+}
+
+/** A word close in meaning, with its own place on the tone map. */
+export interface SimilarWord extends Tone {
+  word: string;
+  /** How it differs from the saved word. */
+  note: string;
 }
 
 export interface Review {
@@ -52,6 +60,8 @@ export interface Word {
   myContext?: string;
   /** Where you placed the word on the tone map. */
   myTone?: Tone;
+  /** Similar words you accepted; without them, Claude's from `ai` are shown. */
+  similar?: SimilarWord[];
   /** Cambridge's usage labels, e.g. "informal", "disapproving", "specialized (medical)". */
   labels?: string[];
   /** Your photos for this word. The images are separate files in Drive's app folder. */
@@ -95,7 +105,7 @@ export interface Store {
 }
 
 /** What the extension scrapes from a Cambridge page, before it joins a list. */
-export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint" | "myContext" | "myTone" | "photos">;
+export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint" | "myContext" | "myTone" | "similar" | "photos">;
 
 /**
  * Every change is an operation. Devices queue operations and replay them on top of the
@@ -114,6 +124,7 @@ export type Op =
   | { type: "setContext"; at: string; wordId: string; text: string }
   /** null: forget your own placement. */
   | { type: "setTone"; at: string; wordId: string; tone: Tone | null }
+  | { type: "setSimilar"; at: string; wordId: string; similar: SimilarWord[] }
   | { type: "addPhoto"; at: string; wordId: string; photo: Photo }
   | { type: "removePhoto"; at: string; wordId: string; photoId: string }
   | { type: "addScratch"; at: string; item: ScratchItem }
