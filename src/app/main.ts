@@ -95,6 +95,12 @@ function go(next: View) {
 
 /* ---------------- shared pieces ---------------- */
 
+/** Shown on every screen, because nothing is shared between devices until access is renewed. */
+function expiredNotice(): string {
+  const n = getPending();
+  return `<div class="panel expired"><p><b>Google access has run out.</b> ${n ? `${n} change(s) are only on this device, and` : ""} ${n ? "changes" : "Changes"} from your other devices don't arrive until you reconnect.</p><button data-act="sync">Reconnect</button></div>`;
+}
+
 function syncBadge(): string {
   const s = getSyncState();
   const pending = getPending();
@@ -103,6 +109,7 @@ function syncBadge(): string {
     syncing: "Syncing…",
     offline: `Offline${pending ? ` · ${pending} change(s) waiting` : ""}`,
     signedOut: "Not signed in",
+    expired: `Not syncing${pending ? ` · ${pending} change(s) waiting` : ""} · tap to reconnect`,
     error: `Sync problem: ${s.message ?? ""}`,
   }[s.kind];
   return `<button class="badge badge-${s.kind}" data-act="sync" title="Sync now">${esc(text)}</button>`;
@@ -115,7 +122,7 @@ function header(title: string, back = true): string {
     <span class="spacer"></span>
     ${syncBadge()}
     ${back ? "" : `<button class="icon" data-act="settings" title="Settings">⚙</button>`}
-  </header>`;
+  </header>${getSyncState().kind === "expired" ? expiredNotice() : ""}`;
 }
 
 function play(url?: string) {
@@ -644,8 +651,8 @@ app.addEventListener("click", (e) => {
       if (name) commit({ type: "renameList", at: now(), listId: id!, name });
       return;
     }
-    case "sync": return void sync(getSyncState().kind === "signedOut");
-    case "signin": return void sync(true);
+    case "sync": return void sync(getSyncState().kind === "signedOut" ? "consent" : "click");
+    case "signin": return void sync("consent");
     case "signout":
       signOut();
       return go({ name: "home" });

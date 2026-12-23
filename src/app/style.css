@@ -27,10 +27,11 @@ button.link { background: none; border: 0; padding: 4px 0; color: var(--green); 
 button.link.danger { color: var(--red); margin-left: 12px; }
 button.icon { background: none; border: 0; color: var(--ink); font-size: 20px; padding: 4px 8px; }
 .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; font-weight: 500; background: var(--green-soft); color: var(--green); border-color: transparent; }
-.badge-error, .badge-signedOut { background: #f8e3df; color: var(--red); }
+.badge-error, .badge-signedOut, .badge-expired { background: #f8e3df; color: var(--red); }
 .badge-offline { background: #f3ecd8; color: #7a5b12; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
 .panel h3 { margin-top: 0; }
+.panel.expired { border-color: var(--red); }
 .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 10px 0 14px; }
 .mode { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
 .mode:hover { border-color: var(--green); }

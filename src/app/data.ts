@@ -1,7 +1,7 @@
 import { DriveAuthError, syncOps } from "../shared/drive.ts";
 import { applyOp, emptyStore } from "../shared/store.ts";
 import type { Op, Store } from "../shared/types.ts";
-import { cachedToken, hasSignedInBefore, requestToken } from "./auth.ts";
+import { cachedToken, hasSignedInBefore, requestToken, SignInNeededError } from "./auth.ts";
 
 /**
  * The app works from a local copy so it runs offline. Changes are queued as operations
@@ -11,7 +11,7 @@ import { cachedToken, hasSignedInBefore, requestToken } from "./auth.ts";
 const STORE_KEY = "parrot.store";
 const PENDING_KEY = "parrot.pending";
 
-export type SyncState = { kind: "idle" | "syncing" | "offline" | "signedOut" | "error"; message?: string; at?: string };
+export type SyncState = { kind: "idle" | "syncing" | "offline" | "signedOut" | "expired" | "error"; message?: string; at?: string };
 
 /** Development only: #demo shows sample words and never touches your real data or Google Drive. */
 export const demo = import.meta.env.DEV && location.hash === "#demo";
@@ -54,26 +54,31 @@ function scheduleSync() {
 
 let running: Promise<void> | undefined;
 
-export function sync(interactive = false): Promise<void> {
-  running ??= doSync(interactive).finally(() => (running = undefined));
+/** "auto": in the background. "click": the user pressed sync. "consent": first sign-in. */
+export type SyncReason = "auto" | "click" | "consent";
+
+export function sync(reason: SyncReason = "auto"): Promise<void> {
+  running ??= doSync(reason).finally(() => (running = undefined));
   return running;
 }
 
-async function doSync(interactive: boolean) {
+async function doSync(reason: SyncReason) {
   if (demo) return;
   if (!navigator.onLine) {
     state = { kind: "offline" };
     return notify();
   }
   let token = cachedToken();
-  if (!token && !interactive && !hasSignedInBefore()) {
+  if (!token && reason !== "consent" && !hasSignedInBefore()) {
     state = { kind: "signedOut" };
     return notify();
   }
+  // Google already refused to renew access in the background: wait for a click instead of asking again.
+  if (!token && reason === "auto" && state.kind === "expired") return notify();
   state = { kind: "syncing" };
   notify();
   try {
-    token ??= await requestToken(interactive ? "consent" : "");
+    token ??= await requestToken(reason === "consent" ? "consent" : "");
     const sent = pending.slice();
     let fresh: Store;
     try {
@@ -88,7 +93,11 @@ async function doSync(interactive: boolean) {
     persist();
     state = { kind: "idle", at: new Date().toISOString() };
   } catch (e) {
-    state = { kind: "error", message: (e as Error).message };
+    const message = (e as Error).message;
+    state =
+      e instanceof SignInNeededError
+        ? { kind: hasSignedInBefore() ? "expired" : "signedOut", message }
+        : { kind: "error", message };
   }
   notify();
 }
@@ -96,6 +105,10 @@ async function doSync(interactive: boolean) {
 window.addEventListener("online", () => void sync());
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void sync();
+});
+// Switching between windows doesn't change visibility, so also look for news from other devices here.
+window.addEventListener("focus", () => {
+  if (cachedToken()) void sync();
 });
 
 /** A Drive token for photo uploads and downloads; asks Google again if the old one expired. */

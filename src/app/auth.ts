@@ -9,7 +9,6 @@ interface TokenResponse {
 }
 interface TokenClient {
   requestAccessToken(opts?: { prompt?: string }): void;
-  callback: (r: TokenResponse) => void;
 }
 declare global {
   interface Window {
@@ -54,25 +53,40 @@ export function hasSignedInBefore(): boolean {
   return localStorage.getItem(KEY) !== null;
 }
 
-let client: TokenClient | undefined;
+/** Google's window was blocked, closed or never answered: the user has to press a button to renew access. */
+export class SignInNeededError extends Error {}
+
+const TOKEN_TIMEOUT = 2 * 60_000;
+let asking: Promise<string> | undefined;
 
 /** prompt "" re-uses an earlier consent silently where Google allows; "consent" always asks. */
-export async function requestToken(prompt: "" | "consent" = ""): Promise<string> {
+export function requestToken(prompt: "" | "consent" = ""): Promise<string> {
+  // One Google window at a time: sync and photos share the same request.
+  asking ??= askGoogle(prompt).finally(() => (asking = undefined));
+  return asking;
+}
+
+async function askGoogle(prompt: "" | "consent"): Promise<string> {
   if (!CLIENT_ID) throw new Error("No Google client ID configured (see README).");
   await loadGis();
   return new Promise((resolve, reject) => {
-    client ??= window.google!.accounts.oauth2.initTokenClient({
+    const timer = setTimeout(() => reject(new SignInNeededError("Google sign-in did not answer")), TOKEN_TIMEOUT);
+    // A new client each time, so that a failure always reaches this request and not an earlier one.
+    const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
       scope: DRIVE_SCOPE,
-      callback: () => {},
-      error_callback: (e) => reject(new Error(e.message ?? e.type)),
+      error_callback: (e) => {
+        clearTimeout(timer);
+        reject(new SignInNeededError(e.message ?? e.type));
+      },
+      callback: (r) => {
+        clearTimeout(timer);
+        if (!r.access_token) return reject(new SignInNeededError(r.error ?? "Google sign-in failed"));
+        const expiresAt = Date.now() + ((r.expires_in ?? 3600) - 60) * 1000;
+        localStorage.setItem(KEY, JSON.stringify({ value: r.access_token, expiresAt }));
+        resolve(r.access_token);
+      },
     });
-    client.callback = (r) => {
-      if (!r.access_token) return reject(new Error(r.error ?? "Google sign-in failed"));
-      const expiresAt = Date.now() + ((r.expires_in ?? 3600) - 60) * 1000;
-      localStorage.setItem(KEY, JSON.stringify({ value: r.access_token, expiresAt }));
-      resolve(r.access_token);
-    };
     client.requestAccessToken({ prompt });
   });
 }
