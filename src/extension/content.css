@@ -60,16 +60,30 @@
 .parrot-report button { margin: 6px 8px 0 0; padding: 5px 12px; border: 1px solid #2f7d4f; border-radius: 6px; background: #2f7d4f; color: #fff; font-weight: 600; cursor: pointer; }
 .parrot-report .parrot-close { background: #fff; color: #2f7d4f; }
 .parrot-form {
-  clear: both;
-  margin: 8px 0 10px;
-  padding: 12px 14px;
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 24px));
+  height: fit-content;
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 16px 20px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid #2f7d4f;
   border-radius: 10px;
   background: #f6fbf7;
   color: #1f2a24;
   font: 14px/1.4 system-ui, sans-serif;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.35);
 }
+.parrot-form::backdrop { background: rgba(20, 30, 24, 0.45); }
+/* Always in sight, however long the form gets. */
+.parrot-form > .parrot-actions { position: sticky; bottom: 0; z-index: 2; margin: 12px -20px 0; padding: 12px 20px; border-top: 1px solid #b9cdbf; background: #f6fbf7; }
+/* Cambridge makes labels bold and spaces them out. */
+.parrot-form .parrot-row { margin: 6px 0; font-weight: 600; }
+.parrot-form .parrot-row > div { font-weight: 400; }
 .parrot-title { margin-bottom: 8px; font-size: 15px; }
 .parrot-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
 .parrot-row[hidden] { display: none; }

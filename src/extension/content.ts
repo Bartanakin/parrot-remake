@@ -40,8 +40,8 @@ async function save(ops: Op[], photos?: Extract<Request, { kind: "save" }>["phot
 let status: Status | undefined;
 const NEW_LIST = "__new__";
 
-/** One form for everything on the card: list, Polish, hint, context, photos, tone and similar words. Enter saves (Shift+Enter: new line), Escape closes. */
-function openForm(button: HTMLButtonElement, draft: WordDraft, picture: Picture | undefined, onSaved: () => void) {
+/** One form for everything on the card: list, Polish, hint, context, photos, tone and similar words. It opens over the page, so the page's layout can't squeeze it. Enter saves (Shift+Enter: new line), Escape closes. */
+function openForm(draft: WordDraft, picture: Picture | undefined, onSaved: () => void) {
   document.querySelector(".parrot-form")?.remove();
   const s = status!;
   const saved = s.saved[draft.id];
@@ -123,9 +123,10 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, picture: Picture 
   const saveBtn = el("button", { type: "button", className: "parrot-primary", textContent: saved ? "Save changes" : "Save to Parrot" });
   const cancel = el("button", { type: "button", className: "parrot-secondary", textContent: "Cancel" });
   const form = el(
-    "div",
+    "dialog",
     { className: "parrot-form" },
     el("div", { className: "parrot-title" }, el("b", { textContent: draft.headword }), ` ${draft.pos ?? ""}`),
+    el("div", { className: "parrot-from", textContent: draft.definition }),
     ...(pair ? [el("div", { className: "parrot-from" }, `📝 Filled in from your draft “${pair.text}”.`)] : []),
     el("label", { className: "parrot-row" }, "List", select),
     newRow,
@@ -139,7 +140,10 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, picture: Picture 
     el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { textContent: "Enter saves · Shift+Enter new line · Esc closes" })),
   );
 
-  const close = () => form.remove();
+  const close = () => {
+    form.close(); // gives the focus back to the "+ Parrot" button
+    form.remove();
+  };
   const submit = async () => {
     // A similar word typed but not added yet comes along, or shows what it still needs.
     if (saveBtn.disabled || !similar.finish()) return;
@@ -170,6 +174,8 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, picture: Picture 
   };
   saveBtn.addEventListener("click", () => void submit());
   cancel.addEventListener("click", close);
+  // Escape is handled below, so that in the small form for a similar word it closes only that one.
+  form.addEventListener("cancel", (e) => e.preventDefault());
   form.addEventListener("paste", (e) => photos.paste(e));
   form.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
@@ -178,7 +184,8 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, picture: Picture 
       void submit();
     }
   });
-  button.closest(".def-block")?.append(form) ?? button.after(form);
+  document.body.append(form);
+  form.showModal();
   (saved ? polish : select).focus();
 }
 
@@ -292,7 +299,7 @@ async function addSaveButtons() {
       mark();
       button.addEventListener("click", () => {
         if (!status) return;
-        openForm(button, draft, picture, () => document.querySelectorAll<HTMLButtonElement>(".parrot-save").forEach((b) => b.dispatchEvent(new Event("parrot:refresh"))));
+        openForm(draft, picture, () => document.querySelectorAll<HTMLButtonElement>(".parrot-save").forEach((b) => b.dispatchEvent(new Event("parrot:refresh"))));
       });
       button.addEventListener("parrot:refresh", mark);
       const anchor = senseEl.querySelector(".ddef_h") ?? senseEl;
