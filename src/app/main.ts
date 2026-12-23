@@ -5,7 +5,7 @@ import { acceptedOps, BATCH, exportForAi, hasGaps, isSkipped, readAnswer, type S
 import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, handMadeOps, isHandMade, isOwnCard, lookupUrl, ownCardOps, readDrafts, withSuggestions } from "../shared/drafts.ts";
 import { mergeSimilar, sameWord, similarOf, similarProblem } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
-import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
+import { createToneMap, createToneScene, isDraggingTone } from "../shared/tonemap.ts";
 import { LIST_LIMIT, type ScratchItem, type SimilarWord, type Tone, type Word, type WordList } from "../shared/types.ts";
 import { language, msg, setLanguage, tr } from "../shared/i18n.ts";
 import { pl } from "./pl.ts";
@@ -394,7 +394,7 @@ function showSimilarMap() {
     createToneMap({
       headword: d.word || tr("Similar word"),
       tone: d.tone ?? {},
-      neighbours: formality === undefined || attitude === undefined ? [] : [{ text: w.headword, tone: { formality, attitude }, pinned: true }],
+      neighbours: formality === undefined || attitude === undefined ? [] : [{ text: w.headword, tone: { formality, attitude } }],
       onChange: (tone) => {
         d.tone = tone;
         d.copied = false;
@@ -447,20 +447,14 @@ function showTones() {
     const folded = section.closest("details");
     const slot = section.querySelector("[data-tone-map]")!;
     if ((folded && !folded.open) || slot.hasChildNodes()) continue;
-    const store = getStore();
-    const w = store.words[section.dataset.toneWord!];
+    const w = getStore().words[section.dataset.toneWord!];
     if (!w) continue;
     const tone = toneOf(w);
-    const similar = similarOf(w);
-    const neighbours: Neighbour[] = similar.length ? similar.map((s, i) => ({ text: s.word, tone: s, number: i + 1 })) : wordsInList(store, w.listId).flatMap((o) => {
-      const { formality, attitude } = toneOf(o);
-      return o.id === w.id || o.headword === w.headword || formality === undefined || attitude === undefined ? [] : [{ text: o.headword, tone: { formality, attitude } }];
-    });
     slot.append(
       createToneMap({
         headword: w.headword,
         tone,
-        neighbours,
+        neighbours: similarOf(w).map((s, i) => ({ text: s.word, tone: s, number: i + 1 })),
         onChange: (t) => commit({ type: "setTone", at: now(), wordId: w.id, tone: t }),
       }),
     );

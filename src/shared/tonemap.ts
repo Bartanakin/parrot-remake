@@ -15,10 +15,8 @@ const fromFraction = (f: number) => clampTone((f - 0.5) / 0.46);
 export interface Neighbour {
   text: string;
   tone: Tone;
-  /** Similar words get a number, matching the list under the map, and are always shown. */
+  /** Similar words get a number, matching the list under the map. Without one: the saved word, while you place a similar one. */
   number?: number;
-  /** Always shown, e.g. the saved word while you place a similar one. */
-  pinned?: boolean;
 }
 
 type Label = "above" | "below" | "right" | "left" | "none";
@@ -49,11 +47,9 @@ function place(n: HTMLElement, t: Partial<Tone>) {
 /** The Polish names of formality are too long for one line on a phone (see tone.css). */
 const isLow = (i: number) => language() === "pl" && i % 2 === 1;
 
-/** Which words to show, and where each one's text fits without covering the others, the dot or the axis labels. */
+/** Where each word's text fits without covering the others, the dot or the axis labels. */
 function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
   const here: Tone = { formality: tone.formality ?? 0, attitude: tone.attitude ?? 0 };
-  // Without a place of its own, a word has no "nearest" words from the list, only similar ones.
-  if (tone.formality === undefined || tone.attitude === undefined) all = all.filter((n) => n.number || n.pinned);
   // Measured on a narrow phone; on a wider map there is only more room.
   const W = 320;
   const H = 280;
@@ -71,19 +67,20 @@ function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
   const shown: [Neighbour, Label][] = [];
   for (const n of [...all].sort((a, b) => dist(a) - dist(b))) {
     const w = width(n.text);
-    const spots: [Label, Box][] = n.number
-      ? [
-          ["above", at(n.tone, w, 15, 0, -17)],
-          ["right", at(n.tone, w, 15, 11 + w / 2, 0)],
-          ["left", at(n.tone, w, 15, -11 - w / 2, 0)],
-          ["below", at(n.tone, w, 15, 0, 17)],
-        ]
-      : [["above", at(n.tone, w, 20, 0, -9)]];
+    if (!n.number) {
+      taken.push(at(n.tone, w, 20, 0, -9));
+      shown.push([n, "above"]);
+      continue;
+    }
+    const spots: [Label, Box][] = [
+      ["above", at(n.tone, w, 15, 0, -17)],
+      ["right", at(n.tone, w, 15, 11 + w / 2, 0)],
+      ["left", at(n.tone, w, 15, -11 - w / 2, 0)],
+      ["below", at(n.tone, w, 15, 0, 17)],
+    ];
     const spot = spots.find(([, box]) => free(box));
     if (spot) taken.push(spot[1]);
-    if (n.number) shown.push([n, spot?.[0] ?? "none"]);
-    else if (n.pinned) shown.push([n, "above"]);
-    else if (spot && n.text.length <= 18 && shown.length < 6) shown.push([n, "above"]);
+    shown.push([n, spot?.[0] ?? "none"]);
   }
   return shown;
 }

@@ -56,7 +56,7 @@ export function similarField(headword: string, start: SimilarWord[], wordTone: (
     const map = createToneMap({
       headword: s?.word ?? "Similar word",
       tone: e.tone ?? {},
-      neighbours: formality === undefined || attitude === undefined ? [] : [{ text: headword, tone: { formality, attitude }, pinned: true }],
+      neighbours: formality === undefined || attitude === undefined ? [] : [{ text: headword, tone: { formality, attitude } }],
       onChange: (tone) => {
         e.tone = tone;
         status.textContent = toneText(tone);
