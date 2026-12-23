@@ -95,10 +95,47 @@ function toast(message: string) {
 const esc = (s: string | undefined) =>
   (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/** Where you are on a page: the tile you are using (or the first one in sight) and how far it is from the top of the window. */
+interface Place {
+  tile?: string;
+  top: number;
+  y: number;
+}
+const tiles = () => [...app.querySelectorAll<HTMLElement>("[data-tile]")];
+
+function placeNow(): Place {
+  const inSight = (el: Element) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return bottom > 0 && top < window.innerHeight;
+  };
+  const used = document.activeElement?.closest<HTMLElement>("[data-tile]");
+  const all = tiles();
+  const first = all.find(inSight);
+  // With the start of the list in sight there is nothing to hold on to: sorting shouldn't make the page follow a word.
+  const inList = first && (first !== all[0] || first.getBoundingClientRect().top <= 0);
+  const el = used && inSight(used) ? used : inList ? first : undefined;
+  return { tile: el?.dataset.tile, top: el?.getBoundingClientRect().top ?? 0, y: window.scrollY };
+}
+
+/** By tile, because what is above it may have changed its height. */
+function returnTo(place: Place) {
+  const el = place.tile === undefined ? undefined : tiles().find((t) => t.dataset.tile === place.tile);
+  window.scrollTo(0, el ? window.scrollY + el.getBoundingClientRect().top - place.top : place.y);
+}
+
+const DEPTH: Record<View["name"], number> = { home: 0, list: 1, learnt: 1, scratch: 1, review: 1, aifill: 2, drafts: 2, settings: 3 };
+const places = new Map<string, Place>();
+const placeKey = (v: View) => `${v.name}|${"listId" in v ? v.listId : ""}`;
+
+/** Going back returns you to the tile you left; a page you open starts at the top. */
 function go(next: View) {
+  const back = DEPTH[next.name] < DEPTH[view.name];
+  places.set(placeKey(view), placeNow());
   view = next;
   render();
-  window.scrollTo(0, 0);
+  const place = back ? places.get(placeKey(next)) : undefined;
+  if (place) returnTo(place);
+  else window.scrollTo(0, 0);
 }
 
 /* ---------------- shared pieces ---------------- */
@@ -516,7 +553,7 @@ function home(): string {
         .map((l) => {
           const all = wordsInList(store, l.id);
           const todo = all.filter((w) => !w.learntAt).length;
-          return `<li>
+          return `<li data-tile="${esc(l.id)}">
             <button class="link listname" data-act="list" data-id="${esc(l.id)}">${esc(l.name)}</button>
             <span class="muted">${todo} to review · ${all.length}/200</span>
             <button class="secondary" data-act="review" data-id="${esc(l.id)}" ${todo ? "" : "disabled"}>Review</button>
@@ -605,7 +642,7 @@ function sortLists(store: ReturnType<typeof getStore>, lists: WordList[]): WordL
 function wordRows(words: Word[], learnt: boolean): string {
   return `<ul class="words">${words
     .map(
-      (w) => `<li><details data-word="${esc(w.id)}" ${openWords.has(w.id) ? "open" : ""}><summary><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.myPolish ?? w.definition)}</span>${toneChip(w)}</summary>
+      (w) => `<li data-tile="${esc(w.id)}"><details data-word="${esc(w.id)}" ${openWords.has(w.id) ? "open" : ""}><summary><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.myPolish ?? w.definition)}</span>${toneChip(w)}</summary>
         <div class="prons">${pronButtons(w)}</div>${cardBack(w)}
         ${learnt ? `<button class="secondary" data-act="unlearn" data-id="${esc(w.id)}">Back to reviewing</button>` : ""}
         <button class="link danger" data-act="delete" data-id="${esc(w.id)}">Delete word</button>
@@ -689,7 +726,7 @@ function fillView(listId: string): string {
       ${ids
         .map((id) => {
           const w = store.words[id];
-          return `<section class="panel fill-word"><p><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.definition)}</span></p>
+          return `<section class="panel fill-word" data-tile="${esc(id)}"><p><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.definition)}</span></p>
             ${suggestionRows(w)}</section>`;
         })
         .join("")}
@@ -863,7 +900,7 @@ function draftsView(): string {
     ${found.skipped ? `<p class="muted">Skipped ${found.skipped} item(s) that were repeated or had no word or meaning.</p>` : ""}
     ${found.rows.length ? "" : "<p>There are no words in this answer.</p>"}
     ${found.rows
-      .map(({ text, draft: d, known, waiting, accepted }, i) => `<section class="panel fill-word draft">
+      .map(({ text, draft: d, known, waiting, accepted }, i) => `<section class="panel fill-word draft" data-tile="draft-${i}">
         <div class="draft-head">${again ? "" : `<input type="checkbox" data-draft-tick="${i}" ${accepted ? "checked" : ""} aria-label="Save ${esc(text)}" />`}
           <input data-draft-text="${i}" data-keep="1" value="${esc(text)}" aria-label="Word or phrase" /></div>
         ${d.unsure ? `<p class="warn">⚠ Check this one: ${esc(d.unsure)}</p>` : ""}
@@ -909,7 +946,7 @@ function scratchView(): string {
     <p><button class="secondary" data-act="drafts">🎙 From a transcript</button></p>
     <ul class="scratch">${items
       .map(
-        (i) => `<li${i.draft ? ` class="is-draft"` : ""}>
+        (i) => `<li data-tile="${esc(i.id)}"${i.draft ? ` class="is-draft"` : ""}>
           <div><b>${esc(i.text)}</b>${i.note ? `<span class="muted"> — ${esc(i.note)}</span>` : ""}
             ${i.draft ? draftDetails(i) : ""}
             <span class="muted small">${new Date(i.addedAt).toLocaleDateString()}</span></div>
@@ -948,6 +985,7 @@ function render() {
   const toneFocus = document.activeElement?.classList.contains("tone-dot")
     ? document.activeElement.closest<HTMLElement>("[data-tone-word]")?.dataset.toneWord
     : undefined;
+  const place = placeNow();
   app.innerHTML =
     view.name === "home" ? home()
     : view.name === "review" ? review(view)
@@ -962,6 +1000,7 @@ function render() {
   showTones();
   showFillMaps();
   showSimilarMap();
+  returnTo(place); // the page was shorter for a moment, before the maps were drawn
   if (toneFocus) app.querySelector<HTMLElement>(`[data-tone-word="${CSS.escape(toneFocus)}"] .tone-dot`)?.focus({ preventScroll: true });
 }
 
