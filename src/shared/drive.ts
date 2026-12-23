@@ -5,13 +5,19 @@ import { DRIVE_FILE_NAME, type Op, type Store } from "./types.ts";
 
 export class DriveAuthError extends Error {}
 
+/** What went wrong, in plain words where you can do something about it. */
+export function driveProblem(status: number, body: string): string {
+  if (body.includes("storageQuotaExceeded")) return "Your Google storage is full, so Drive can't save anything. Free some space at one.google.com/storage, then sync again.";
+  return `Google Drive ${status}: ${body}`;
+}
+
 async function call(token: string, url: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(url, {
     ...init,
     headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
   });
   if (res.status === 401) throw new DriveAuthError("Google sign-in expired");
-  if (!res.ok) throw new Error(`Google Drive ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new Error(driveProblem(res.status, await res.text()));
   return res;
 }
 
