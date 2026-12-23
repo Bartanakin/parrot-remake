@@ -111,6 +111,8 @@ export interface ScratchDraft {
   pos?: string;
   polish?: string;
   tone?: Tone;
+  /** You moved it on the map yourself, so it counts more than Cambridge's labels. */
+  placed?: boolean;
   similar?: SimilarWord[];
   /** What was happening where you met it, e.g. in the book. */
   context?: string;

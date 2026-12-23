@@ -173,9 +173,7 @@ ul.similar button.link { margin: 0; padding: 4px 6px; }
 @media (prefers-color-scheme: dark) { .warn { color: #e8b04a; } }
 label.button { cursor: pointer; }
 .draft p { margin: 6px 0; }
-.draft-head, .draft label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.draft label { align-items: flex-start; }
+.draft-head { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .draft-head input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
 .draft-head input[data-draft-text] { font-weight: 700; }
-.draft textarea { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; resize: vertical; }
-.draft .tone-chip { margin-left: 0; }
+.draft textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; resize: vertical; }

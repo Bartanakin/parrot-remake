@@ -2,7 +2,7 @@ import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
 import { acceptedOps, BATCH, exportForAi, hasGaps, isSkipped, readAnswer, type Suggestion } from "../shared/aifill.ts";
-import { draftOps, type DraftRow, isOwnCard, lookupUrl, ownCardOps, readDrafts } from "../shared/drafts.ts";
+import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, isOwnCard, lookupUrl, ownCardOps, readDrafts, withSuggestions } from "../shared/drafts.ts";
 import { mergeSimilar, sameWord, similarOf } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
@@ -307,6 +307,8 @@ interface SimilarDraft {
   error?: string;
 }
 let editing: SimilarDraft | undefined;
+/** The saved word, or the draft from a transcript that is being checked. */
+const cardOf = (id: string): Word | undefined => getStore().words[id] ?? draftCard(found.rows ?? [], id);
 
 function similarForm(w: Word, d: SimilarDraft): string {
   return `<form class="similar-form" data-form="similar">
@@ -335,7 +337,7 @@ function openSimilarForm(draft: SimilarDraft) {
 function showSimilarMap() {
   const d = editing;
   const slot = app.querySelector("[data-similar-map]");
-  const w = d && getStore().words[d.wordId];
+  const w = d && cardOf(d.wordId);
   if (!slot || !w) return;
   const suggested = d.fill ? fill.suggestions?.find((s) => s.wordId === w.id && s.tone && s.accepted)?.tone : undefined;
   const { formality, attitude } = suggested ?? toneOf(w);
@@ -356,7 +358,7 @@ function showSimilarMap() {
 
 function saveSimilar() {
   const d = editing;
-  const w = d && getStore().words[d.wordId];
+  const w = d && cardOf(d.wordId);
   if (!w) return;
   const word = d.word.replace(/\s+/g, " ").trim();
   const others = similarOf(w).filter((_, i) => d.fill || i !== d.n);
@@ -385,6 +387,19 @@ function saveSimilar() {
   const similar = d.n === undefined ? [...others, saved] : similarOf(w).map((s, i) => (i === d.n ? saved : s));
   editing = undefined;
   commit({ type: "setSimilar", at: now(), wordId: w.id, similar });
+}
+
+/** Before saving suggestions: takes along a similar word typed but not added yet, or shows what it still needs. */
+function finishSimilar(): boolean {
+  if (editing?.fill && editing.word.trim()) {
+    saveSimilar();
+    if (editing) {
+      app.querySelector(".similar-form")?.scrollIntoView({ block: "center" });
+      return false;
+    }
+  }
+  editing = undefined;
+  return true;
 }
 
 /** Draws the maps of the words that are open. In a list that can be 200 words, so not the folded ones. */
@@ -627,11 +642,11 @@ function suggestionRow(s: Suggestion, i: number): string {
   const label = { polish: "🇵🇱 Polish", tone: "🎨 Tone", similar: "🔀 Similar" }[s.field];
   const old = typeof s.replaces === "string" ? s.replaces : s.replaces && toneText(s.replaces);
   const chip =
-    s.tone &&
-    `<span class="tone-chip" data-fill-chip="${i}"><i style="background:${toneColour(s.tone)}"></i><span>${esc(toneText(s.tone))}</span></span>
-     <button class="link" data-act="fillmap" data-id="${i}" aria-expanded="${fill.openMaps.has(i)}">${fill.openMaps.has(i) ? "Close map" : "Change"}</button>`;
+    s.field === "tone" &&
+    `<span class="tone-chip" data-fill-chip="${i}"><i style="background:${s.tone ? toneColour(s.tone) : "transparent"}"></i><span>${s.tone ? esc(toneText(s.tone)) : "Not placed yet"}</span></span>
+     <button class="link" data-act="fillmap" data-id="${i}" aria-expanded="${fill.openMaps.has(i)}">${fill.openMaps.has(i) ? "Close map" : s.tone ? "Change" : "Place it"}</button>`;
   if (s.similar) {
-    if (editing?.fill && editing.n === i) return similarForm(getStore().words[s.wordId], editing);
+    if (editing?.fill && editing.n === i) return similarForm(cardOf(s.wordId)!, editing);
     const { word, note, mine } = s.similar;
     return `<div class="fill-row">
       <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
@@ -641,10 +656,21 @@ function suggestionRow(s: Suggestion, i: number): string {
   }
   return `<div class="fill-row">
     <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
-    <div>${chip ?? `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}
+    <div>${chip || `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}
       ${old ? `<small class="muted">Replaces yours: ${esc(old)}</small>` : ""}</div>
     ${fill.openMaps.has(i) ? `<div class="fill-map" data-fill-map="${i}"></div>` : ""}
   </div>`;
+}
+
+/** Everything suggested for one word, with the form for adding a similar word. Shared by the AI import and the transcript words. */
+function suggestionRows(w: Word): string {
+  return `${fill.suggestions!.map((s, i) => (s.wordId === w.id ? suggestionRow(s, i) : "")).join("")}
+    ${similarOf(w).length ? `<p class="muted">Similar words on the card now: ${similarOf(w).map((s) => esc(s.word)).join(", ")}</p>` : ""}
+    ${
+      editing?.fill && editing.wordId === w.id && editing.n === undefined
+        ? similarForm(w, editing)
+        : `<p><button class="link" data-act="addsuggested" data-id="${esc(w.id)}">＋ Add a similar word</button></p>`
+    }`;
 }
 
 function fillView(listId: string): string {
@@ -653,24 +679,18 @@ function fillView(listId: string): string {
   if (!list) return home();
   const back = `<p><button class="link" data-act="list" data-id="${esc(listId)}">← Back to ${esc(list.name)}</button></p>`;
   if (fill.suggestions) {
-    const rows = fill.suggestions.map((s, i) => ({ s, i })).filter(({ s }) => store.words[s.wordId]);
+    const ids = [...new Set(fill.suggestions.map((s) => s.wordId))].filter((id) => store.words[id]);
     const save = saveButton();
     return `${header("Check the suggestions")}<main>${back}
       <p>Untick what you don't want, change what isn't right, and add similar words of your own if you like. Suggestions that would replace something of yours start unticked.</p>
       <p class="muted">If you untick a Polish translation or a tone, Parrot remembers it and won't ask the AI for it again.</p>
       ${fill.unknown ? `<p class="muted">Skipped ${fill.unknown} item(s) that don't match a word in this list.</p>` : ""}
-      ${rows.length ? "" : `<p>There is nothing new in this answer.</p>`}
-      ${[...new Set(rows.map(({ s }) => s.wordId))]
+      ${ids.length ? "" : `<p>There is nothing new in this answer.</p>`}
+      ${ids
         .map((id) => {
           const w = store.words[id];
           return `<section class="panel fill-word"><p><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.definition)}</span></p>
-            ${rows.filter(({ s }) => s.wordId === id).map(({ s, i }) => suggestionRow(s, i)).join("")}
-            ${similarOf(w).length ? `<p class="muted">Similar words on the card now: ${similarOf(w).map((s) => esc(s.word)).join(", ")}</p>` : ""}
-            ${
-              editing?.fill && editing.wordId === id && editing.n === undefined
-                ? similarForm(w, editing)
-                : `<p><button class="link" data-act="addsuggested" data-id="${esc(id)}">＋ Add a similar word</button></p>`
-            }</section>`;
+            ${suggestionRows(w)}</section>`;
         })
         .join("")}
       <div class="actions"><button class="secondary" data-act="fillagain">Back</button>
@@ -704,13 +724,17 @@ function fillView(listId: string): string {
 
 /** With nothing ticked there can still be something to remember: what you turned down. */
 function saveButton(): { text: string; disabled: boolean } {
+  if (view.name === "drafts") {
+    const count = found.rows!.filter((r) => r.accepted).length;
+    return { text: found.rows![0]?.item ? "Save" : `Save ${count} ticked`, disabled: !count };
+  }
   const ticked = fill.suggestions!.filter((s) => s.accepted).length;
   const nothing = !acceptedOps(getStore(), fill.suggestions!, now()).length;
   return { text: ticked || nothing ? `Save ${ticked} ticked` : "Skip them all", disabled: nothing };
 }
 
 function updateTicked() {
-  const save = app.querySelector<HTMLButtonElement>("[data-act=fillsave]")!;
+  const save = app.querySelector<HTMLButtonElement>("[data-act=fillsave], [data-act=draftssave]")!;
   const { text, disabled } = saveButton();
   save.textContent = text;
   save.disabled = disabled;
@@ -721,11 +745,11 @@ function showFillMaps() {
   for (const slot of app.querySelectorAll<HTMLElement>("[data-fill-map]")) {
     const i = Number(slot.dataset.fillMap);
     const s = fill.suggestions?.[i];
-    if (!s?.tone) continue;
+    if (s?.field !== "tone") continue;
     slot.append(
       createToneMap({
-        headword: getStore().words[s.wordId]?.headword ?? "",
-        tone: s.tone,
+        headword: cardOf(s.wordId)?.headword ?? "",
+        tone: s.tone ?? {},
         onChange: (tone) => {
           s.tone = tone;
           s.accepted = true;
@@ -778,12 +802,7 @@ function fillAction(act: string, listId: string) {
       fill.suggestions = undefined;
       return go(view);
     case "fillsave": {
-      // A similar word typed but not added yet: take it along, or show what it still needs.
-      if (editing?.fill && editing.word.trim()) {
-        saveSimilar();
-        if (editing) return app.querySelector(".similar-form")?.scrollIntoView({ block: "center" });
-      }
-      editing = undefined;
+      if (!finishSimilar()) return;
       const count = (fill.suggestions ?? []).filter((s) => s.accepted).length;
       const ops = acceptedOps(getStore(), fill.suggestions ?? [], now());
       if (!ops.length) return toast("Nothing to save: tick at least one suggestion that isn't empty.");
@@ -837,38 +856,44 @@ function draftsView(): string {
           <button class="secondary" data-act="draftsread">Use the pasted answer</button> <span class="muted">Nothing is saved yet.</span></p>
       </div></main>`;
   }
-  const count = found.rows.filter((r) => r.accepted).length;
-  return `${header("Check the words")}<main>${back}
-    <p>Untick what you don't want and correct what was misheard. The rest goes to your scratch list, to be paired with Cambridge.</p>
+  const save = saveButton();
+  const again = !!found.rows[0]?.item;
+  return `${header(again ? "Edit the draft" : "Check the words")}<main>${back}
+    <p>${again ? "Change what isn't right. The word stays on your scratch list until you pair it with Cambridge." : "Untick what you don't want, correct what was misheard, and add similar words of your own if you like. The rest goes to your scratch list, to be paired with Cambridge."}</p>
     ${found.skipped ? `<p class="muted">Skipped ${found.skipped} item(s) that were repeated or had no word or meaning.</p>` : ""}
     ${found.rows.length ? "" : "<p>There are no words in this answer.</p>"}
     ${found.rows
-      .map(({ text, draft: d, known, waiting, accepted }, i) => `<section class="panel draft">
-        <div class="draft-head"><input type="checkbox" data-draft-tick="${i}" ${accepted ? "checked" : ""} aria-label="Save ${esc(text)}" />
+      .map(({ text, draft: d, known, waiting, accepted }, i) => `<section class="panel fill-word draft">
+        <div class="draft-head">${again ? "" : `<input type="checkbox" data-draft-tick="${i}" ${accepted ? "checked" : ""} aria-label="Save ${esc(text)}" />`}
           <input data-draft-text="${i}" data-keep="1" value="${esc(text)}" aria-label="Word or phrase" /></div>
         ${d.unsure ? `<p class="warn">⚠ Check this one: ${esc(d.unsure)}</p>` : ""}
         ${known.length ? `<p class="warn">Already in Parrot: ${known.map((w) => esc(w.definition)).join(" · ")}. Tick it if this is another meaning, or to add this context to it.</p>` : ""}
         ${waiting ? `<p class="warn">Already waiting on your scratch list.</p>` : ""}
         <p>${d.pos ? `<span class="muted">${esc(d.pos)} —</span> ` : ""}${esc(d.meaning)}</p>
-        <label>🇵🇱 <input data-draft-polish="${i}" data-keep="1" value="${esc(d.polish)}" placeholder="Polish translation" aria-label="Polish translation" /></label>
-        <label>📍 <textarea data-draft-context="${i}" data-keep="1" rows="3" placeholder="Where you met it" aria-label="Context">${esc(d.context)}</textarea></label>
-        ${d.tone ? `<p><span class="tone-chip"><i style="background:${toneColour(d.tone)}"></i>${esc(toneText(d.tone))}</span></p>` : ""}
-        ${d.similar ? `<p class="muted">🔀 ${d.similar.map((s) => esc(s.word)).join(", ")}</p>` : ""}
+        <label class="fill-row"><span>📍 Context</span> <textarea data-draft-context="${i}" data-keep="1" rows="3" placeholder="Where you met it">${esc(d.context)}</textarea></label>
+        ${suggestionRows(cardOf(`draft-${i}`)!)}
       </section>`)
       .join("")}
-    <div class="actions"><button class="secondary" data-act="draftsagain">Back</button>
-      <button data-act="draftssave" ${count ? "" : "disabled"}>Save ${count} ticked</button></div></main>`;
+    <div class="actions"><button class="secondary" data-act="${again ? "scratch" : "draftsagain"}">${again ? "Cancel" : "Back"}</button>
+      <button data-act="draftssave" ${save.disabled ? "disabled" : ""}>${save.text}</button></div></main>`;
 }
 
 function readFound() {
   try {
     if (!found.answer.trim()) throw new Error("Open the file or paste the answer first.");
-    Object.assign(found, readDrafts(getStore(), found.answer), { error: "" });
+    const { rows, skipped } = readDrafts(getStore(), found.answer);
+    checkDrafts({ ...freshDrafts(), answer: found.answer, rows, skipped });
   } catch (e) {
     found.error = (e as Error).message;
-    return render();
+    render();
   }
-  go(view);
+}
+
+function checkDrafts(next: typeof found) {
+  found = next;
+  editing = undefined;
+  fill = { ...freshFill(), suggestions: draftSuggestions(found.rows ?? []) };
+  go({ name: "drafts" });
 }
 
 function scratchView(): string {
@@ -889,7 +914,7 @@ function scratchView(): string {
             ${i.draft ? draftDetails(i) : ""}
             <span class="muted small">${new Date(i.addedAt).toLocaleDateString()}</span></div>
           <a class="button secondary" href="${esc(lookupUrl(i.text, i.draft && i.id))}" target="_blank" rel="noopener">${i.draft ? "Pair with Cambridge ↗" : "Cambridge ↗"}</a>
-          ${i.draft ? `<button class="link" data-act="owncard" data-id="${esc(i.id)}" title="For phrases Cambridge doesn't have">Save without Cambridge</button>` : ""}
+          ${i.draft ? `<button class="link" data-act="editdraft" data-id="${esc(i.id)}">Edit</button> <button class="link" data-act="owncard" data-id="${esc(i.id)}" title="For phrases Cambridge doesn't have">Save without Cambridge</button>` : ""}
           <button class="link danger" data-act="unscratch" data-id="${esc(i.id)}" title="Remove from the scratch list">✕</button>
         </li>`,
       )
@@ -1090,21 +1115,24 @@ app.addEventListener("click", (e) => {
       return toast(`“${s.word}” is on your scratch list`);
     }
     case "resettone": return commit({ type: "setTone", at: now(), wordId: id!, tone: null });
-    case "drafts":
-      found = freshDrafts();
-      return go({ name: "drafts" });
+    case "drafts": return checkDrafts(freshDrafts());
+    case "editdraft": {
+      const item = getStore().scratch?.[id!];
+      if (item?.draft) checkDrafts({ ...freshDrafts(), rows: [editRow(getStore(), item)] });
+      return;
+    }
     case "draftsread": return readFound();
-    case "draftsagain":
-      found.rows = undefined;
-      return go(view);
+    case "draftsagain": return checkDrafts({ ...freshDrafts(), answer: found.answer });
     case "draftssave": {
-      const ops = draftOps(getStore(), found.rows ?? [], now(), () => crypto.randomUUID());
+      if (!finishSimilar()) return;
+      const again = found.rows?.[0]?.item;
+      const ops = draftOps(getStore(), withSuggestions(found.rows ?? [], fill.suggestions ?? []), now(), () => crypto.randomUUID());
       const count = ops.filter((op) => op.type === "addScratch").length;
-      if (!count) return toast("Nothing to save: the ticked words are empty.");
+      if (!count) return toast(again && !getStore().scratch?.[again.id] ? "This word isn't on the scratch list any more." : "Nothing to save: the word is empty.");
       found = freshDrafts();
       commit(...ops);
       go({ name: "scratch" });
-      return toast(`${count} word${count === 1 ? "" : "s"} waiting to be paired with Cambridge`);
+      return toast(again ? "Draft saved" : `${count} word${count === 1 ? "" : "s"} waiting to be paired with Cambridge`);
     }
     case "owncard": {
       const item = getStore().scratch?.[id!];
@@ -1243,14 +1271,10 @@ app.addEventListener("input", (e) => {
   if (editing && el.dataset.similar === "note") editing.note = el.value;
   if (el.dataset.draftAnswer !== undefined) found.answer = el.value;
   if (el.dataset.draftText) found.rows![Number(el.dataset.draftText)].text = el.value;
-  if (el.dataset.draftPolish) found.rows![Number(el.dataset.draftPolish)].draft.polish = el.value.trim() || undefined;
   if (el.dataset.draftContext) found.rows![Number(el.dataset.draftContext)].draft.context = el.value.trim() || undefined;
   if (el.dataset.draftTick) {
     found.rows![Number(el.dataset.draftTick)].accepted = el.checked;
-    const count = found.rows!.filter((r) => r.accepted).length;
-    const save = app.querySelector<HTMLButtonElement>("[data-act=draftssave]")!;
-    save.textContent = `Save ${count} ticked`;
-    save.disabled = !count;
+    updateTicked();
   }
   if (el.dataset.fillAnswer !== undefined) fill.answer = el.value;
   if (el.dataset.fillText) fill.suggestions![Number(el.dataset.fillText)].text = el.value;

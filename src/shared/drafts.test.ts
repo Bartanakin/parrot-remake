@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { draftOps, draftTone, joinContext, ownCardOps, pairOps, readDrafts, sameEntry } from "./drafts.ts";
+import { draftOps, draftSuggestions, draftTone, editRow, joinContext, ownCardOps, pairOps, readDrafts, sameEntry, withSuggestions } from "./drafts.ts";
 import { applyOps, emptyStore } from "./store.ts";
 import type { Op, WordDraft } from "./types.ts";
 
@@ -55,11 +55,39 @@ test("a phrase Cambridge doesn't have becomes a card from the draft, once", () =
   assert.deepEqual(store.scratch, {});
 });
 
+test("suggestions go back into the drafts as you left them", () => {
+  const store = emptyStore();
+  const { rows } = readDrafts(store, JSON.stringify([slip, { word: "purlin", meaning: "a roof beam" }]));
+  const s = draftSuggestions(rows);
+  assert.deepEqual(withSuggestions(rows, s).map((r) => r.draft), rows.map((r) => r.draft)); // untouched: nothing changes
+  s.find((x) => x.similar)!.accepted = false;
+  s.push({ wordId: "draft-1", field: "similar", text: "", similar: { word: "beam", note: "", formality: 0, attitude: 0, mine: true }, accepted: true });
+  s.find((x) => x.wordId === "draft-1" && x.field === "tone")!.tone = { formality: 0.8, attitude: 0 };
+  s[0].accepted = false;
+  const [a, b] = withSuggestions(rows, s).map((r) => r.draft);
+  assert.deepEqual([a.polish, a.similar, a.placed, a.context], [undefined, undefined, undefined, slip.context]);
+  assert.deepEqual([b.similar?.[0].word, b.tone?.formality, b.placed], ["beam", 0.8, true]);
+});
+
+test("a draft on the scratch list is corrected in place, and not brought back once it's gone", () => {
+  const store = emptyStore();
+  applyOps(store, draftOps(store, readDrafts(store, JSON.stringify(slip)).rows, at, () => "x"));
+  const row = editRow(store, store.scratch!.x);
+  row.draft.context = "changed";
+  assert.equal(store.scratch!.x.draft?.context, slip.context);
+  applyOps(store, draftOps(store, [row], at, newId));
+  assert.deepEqual(Object.keys(store.scratch!), ["x"]);
+  assert.equal(store.scratch!.x.draft?.context, "changed");
+  applyOps(store, [{ type: "removeScratch", at, id: "x" }]);
+  assert.deepEqual(draftOps(store, [row], at, newId), []);
+});
+
 test("your own values win over the draft's", () => {
   const draft = { meaning: "m", tone: { formality: -0.3, attitude: 0.1 } };
   assert.equal(draftTone(draft, { myTone: { formality: 0.5, attitude: 0 } }).formality, 0.5);
   assert.equal(draftTone(draft, {}).formality, -0.3);
   assert.ok(draftTone(draft, { labels: ["formal"] }).formality! > 0.6);
+  assert.equal(draftTone({ ...draft, placed: true }, { labels: ["formal"] }).formality, -0.3);
   assert.equal(joinContext("at work", "in a book"), "at work\n\nin a book");
   assert.equal(joinContext("in a book", "in a book"), "in a book");
   assert.equal(joinContext(undefined, undefined), "");
