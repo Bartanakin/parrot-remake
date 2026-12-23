@@ -157,6 +157,22 @@ const OWN = "own-";
 /** Saved without Cambridge: its definition is the AI's. */
 export const isOwnCard = (w: Pick<Word, "id">) => w.id.startsWith(OWN);
 
+const BY_HAND = `${OWN}hand-`;
+/** Typed in by you, so its meaning isn't the AI's either. */
+export const isHandMade = (w: Pick<Word, "id">) => w.id.startsWith(BY_HAND);
+
+/** A word typed in by hand. It needs the word and its meaning, in English or Polish. */
+export function handMadeOps(typed: { word: string; meaning: string; polish: string }, listId: string, at: string, newId: string): Op[] {
+  const clean = (v: string) => v.replace(/\s+/g, " ").trim();
+  const [headword, definition, polish] = [typed.word, typed.meaning, typed.polish].map(clean);
+  if (!headword || !(definition || polish)) return [];
+  const wordId = BY_HAND + newId;
+  return [
+    { type: "addWord", at, listId, word: { id: wordId, headword, definition, grammar: [], examples: [], polish: [], url: lookupUrl(headword) } },
+    ...(polish ? [{ type: "setPolish", at, wordId, text: polish } as Op] : []),
+  ];
+}
+
 /** For phrases Cambridge doesn't have: a card straight from the draft. */
 export function ownCardOps(item: ScratchItem, at: string, listId?: string): Op[] {
   const d = item.draft;

@@ -157,6 +157,8 @@ export type Op =
   | { type: "removePhoto"; at: string; wordId: string; photoId: string }
   | { type: "addScratch"; at: string; item: ScratchItem }
   | { type: "removeScratch"; at: string; id: string }
+  /** An empty list. The id is made by the device, so replaying it adds nothing. */
+  | { type: "addList"; at: string; listId: string; name: string }
   | { type: "renameList"; at: string; listId: string; name: string }
   /** Removes the list and every word in it (learnt ones too). */
   | { type: "deleteList"; at: string; listId: string };

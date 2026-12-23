@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { draftOps, draftSuggestions, draftTone, editRow, joinContext, ownCardOps, pairOps, readDrafts, sameEntry, withSuggestions } from "./drafts.ts";
+import { draftOps, draftSuggestions, draftTone, editRow, handMadeOps, isHandMade, isOwnCard, joinContext, ownCardOps, pairOps, readDrafts, sameEntry, withSuggestions } from "./drafts.ts";
 import { applyOps, emptyStore } from "./store.ts";
 import type { Op, WordDraft } from "./types.ts";
 
@@ -80,6 +80,22 @@ test("a draft on the scratch list is corrected in place, and not brought back on
   assert.equal(store.scratch!.x.draft?.context, "changed");
   applyOps(store, [{ type: "removeScratch", at, id: "x" }]);
   assert.deepEqual(draftOps(store, [row], at, newId), []);
+});
+
+test("lists and words can be made by hand, and replaying changes nothing", () => {
+  const store = emptyStore();
+  const ops: Op[] = [
+    { type: "addList", at, listId: "list-a", name: "Travel" },
+    { type: "addList", at, listId: "list-b", name: "Food" },
+    ...handMadeOps({ word: " boarding  pass ", meaning: "", polish: "karta pokładowa" }, "list-a", at, "1"),
+  ];
+  applyOps(applyOps(store, ops), ops);
+  assert.deepEqual(store.lists.map((l) => l.name), ["Travel", "Food"]);
+  const [w, ...rest] = Object.values(store.words);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([w.headword, w.myPolish, w.listId], ["boarding pass", "karta pokładowa", "list-a"]);
+  assert.ok(isOwnCard(w) && isHandMade(w) && !isHandMade({ id: "own-x" }));
+  assert.deepEqual(handMadeOps({ word: "pass", meaning: " ", polish: "" }, "list-a", at, "2"), []);
 });
 
 test("your own values win over the draft's", () => {

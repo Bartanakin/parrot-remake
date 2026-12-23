@@ -2,11 +2,11 @@ import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
 import { acceptedOps, BATCH, exportForAi, hasGaps, isSkipped, readAnswer, type Suggestion } from "../shared/aifill.ts";
-import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, isOwnCard, lookupUrl, ownCardOps, readDrafts, withSuggestions } from "../shared/drafts.ts";
+import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, handMadeOps, isHandMade, isOwnCard, lookupUrl, ownCardOps, readDrafts, withSuggestions } from "../shared/drafts.ts";
 import { mergeSimilar, sameWord, similarOf, similarProblem } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
-import type { ScratchItem, SimilarWord, Tone, Word, WordList } from "../shared/types.ts";
+import { LIST_LIMIT, type ScratchItem, type SimilarWord, type Tone, type Word, type WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
@@ -507,7 +507,7 @@ function cardBack(w: Word): string {
     ${myContext(w)}
     ${aiErrors.has(w.id) ? `<p class="error-box">⚠ ${esc(aiErrors.get(w.id))}</p>` : ""}
     ${aiPart}
-    ${isOwnCard(w) ? `<p class="muted">Saved without Cambridge: the meaning above was written by AI. <a href="${esc(w.url)}" target="_blank" rel="noopener">Look it up again ↗</a></p>` : `<p><a href="${esc(w.url)}" target="_blank" rel="noopener">Open in Cambridge Dictionary ↗</a></p>`}`;
+    ${isOwnCard(w) ? `<p class="muted">${isHandMade(w) ? "You added this word by hand." : "Saved without Cambridge: the meaning above was written by AI."} <a href="${esc(w.url)}" target="_blank" rel="noopener">${isHandMade(w) ? "Look it up on Cambridge" : "Look it up again"} ↗</a></p>` : `<p><a href="${esc(w.url)}" target="_blank" rel="noopener">Open in Cambridge Dictionary ↗</a></p>`}`;
 }
 
 /* ---------------- views ---------------- */
@@ -536,8 +536,8 @@ function home(): string {
       </div>
       <button data-act="review" ${activeWords(store).length ? "" : "disabled"}>Shuffle all lists</button>
     </div>
-    <div class="lists-head"><h3>Lists</h3>${lists.length > 1 ? sortMenu("list", LIST_SORTS, listSort) : ""}</div>
-    ${lists.length ? "" : `<p class="muted">No words yet. Save some from Cambridge Dictionary with the Firefox extension.</p>`}
+    <div class="lists-head"><h3>Lists</h3>${lists.length > 1 ? sortMenu("list", LIST_SORTS, listSort) : ""}<button class="secondary" data-act="newlist">＋ New list</button></div>
+    ${lists.length ? "" : `<p class="muted">No lists yet. Make one and add words by hand, or save words from Cambridge Dictionary with the Firefox extension.</p>`}
     <ul class="lists">
       ${sortLists(store, lists)
         .map((l) => {
@@ -584,7 +584,7 @@ function review(v: Extract<View, { name: "review" }>): string {
     const sentence = w.examples[0];
     const blanked = sentence
       ? esc(sentence).replace(new RegExp(w.headword.split(" ")[0].slice(0, -1) + "\\w*", "gi"), "_____")
-      : `<i>${esc(w.definition)}</i>`;
+      : `<i>${esc(w.definition || w.myPolish)}</i>`;
     front = `<p>Which word fits?</p><p class="gap">${blanked}</p>
       ${sentence ? `<p class="muted">${esc(w.definition)}</p>` : ""}
       <input class="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" />`;
@@ -651,7 +651,38 @@ function listView(listId: string): string {
        <button class="link danger" data-act="deletelist" data-id="${esc(listId)}">Delete list</button></p>
     ${words.length ? `<p><button class="secondary" data-act="aifill" data-id="${esc(listId)}">🤖 Fill in with AI</button></p>` : ""}
     ${words.length > 1 ? sortMenu("word", WORD_SORTS, wordSort) : ""}
+    ${handForm(words.length)}
     ${wordRows(words, false)}</main>`;
+}
+
+/* Adding a word by hand, for when the extension isn't there (e.g. on a phone). What is typed is kept here, so a redraw doesn't lose it. */
+const noWord = () => ({ word: "", meaning: "", polish: "" });
+let typed = noWord();
+let handOpen = false;
+
+function handForm(count: number): string {
+  if (count >= LIST_LIMIT) return `<p class="muted">This list is full (${LIST_LIMIT} words). Make a new one for more.</p>`;
+  const field = (name: keyof typeof typed, label: string, max: number) =>
+    `<input data-typed="${name}" data-keep="1" value="${esc(typed[name])}" maxlength="${max}" autocomplete="off" autocapitalize="off" placeholder="${label}" aria-label="${label}" />`;
+  return `<details class="by-hand" data-by-hand ${handOpen || !count || Object.values(typed).some(Boolean) ? "open" : ""}><summary>＋ Add a word by hand</summary>
+    <form class="jot" data-form="hand">
+      ${field("word", "Word or phrase", 100)}${field("polish", "Polish translation", 200)}${field("meaning", "Meaning in English", 400)}
+      <button type="submit">Add</button>
+    </form></details>`;
+}
+
+function addByHand(listId: string) {
+  if (!typed.word.trim()) return toast("Type the word first.");
+  const word = typed.word.trim();
+  const ops = handMadeOps(typed, listId, now(), crypto.randomUUID());
+  if (!ops.length) return toast("Add a Polish translation or a meaning too.");
+  (document.activeElement as HTMLElement | null)?.blur();
+  typed = noWord();
+  handOpen = true;
+  commit(...ops);
+  toast(`Added “${word}”`);
+  // Ready for the next one.
+  app.querySelector<HTMLInputElement>('[data-typed="word"]')?.focus({ preventScroll: true });
 }
 
 /* Filling in Polish and tone with any AI: copy the words out, paste its answer back, tick what you like. */
@@ -1210,6 +1241,14 @@ app.addEventListener("click", (e) => {
       forgetPhotoFiles(words.flatMap((w) => (w.photos ?? []).map((p) => p.id)));
       return go({ name: "home" });
     }
+    case "newlist": {
+      const name = prompt("Name of the new list", `List ${getStore().lists.length + 1}`)?.trim();
+      if (!name) return;
+      if (getStore().lists.some((l) => sameWord(l.name, name))) return alert(`You already have a list called “${name}”.`);
+      const listId = `list-${crypto.randomUUID()}`;
+      commit({ type: "addList", at: now(), listId, name });
+      return go({ name: "list", listId });
+    }
     case "rename": {
       const list = getStore().lists.find((l) => l.id === id);
       const name = list && prompt("New name for the list", list.name)?.trim();
@@ -1297,6 +1336,7 @@ app.addEventListener("input", (e) => {
       }
     }
   }
+  if (el.dataset.typed) typed[el.dataset.typed as keyof typeof typed] = el.value;
   if (editing && el.dataset.similar === "note") editing.note = el.value;
   if (el.dataset.draftAnswer !== undefined) found.answer = el.value;
   if (el.dataset.draftText) found.rows![Number(el.dataset.draftText)].text = el.value;
@@ -1356,6 +1396,7 @@ app.addEventListener(
   "toggle",
   (e) => {
     const d = e.target as HTMLDetailsElement;
+    if (d.dataset?.byHand !== undefined) handOpen = d.open;
     const id = d.dataset?.word;
     if (!id) return;
     if (d.open) {
@@ -1371,6 +1412,11 @@ app.addEventListener("submit", (e) => {
   if (form.dataset.form === "similar") {
     e.preventDefault();
     return saveSimilar();
+  }
+  if (form.dataset.form === "hand") {
+    e.preventDefault();
+    if (view.name === "list") addByHand(view.listId);
+    return;
   }
   if (form.dataset.form !== "jot") return;
   e.preventDefault();

@@ -161,6 +161,9 @@ export function applyOp(store: Store, op: Op): void {
       else delete word.myHint;
       word.updatedAt = op.at;
       break;
+    case "addList":
+      if (!store.lists.some((l) => l.id === op.listId)) store.lists.push({ id: op.listId, name: op.name, createdAt: op.at });
+      break;
     case "deleteList":
       store.lists = store.lists.filter((l) => l.id !== op.listId);
       for (const w of Object.values(store.words)) if (w.listId === op.listId) delete store.words[w.id];
