@@ -28,8 +28,10 @@ export interface Tone {
 /** A word close in meaning, with its own place on the tone map. */
 export interface SimilarWord extends Tone {
   word: string;
-  /** How it differs from the saved word. */
+  /** How it differs from the saved word; may be empty in your own. */
   note: string;
+  /** You added or corrected it, so it isn't shown as an AI suggestion. */
+  mine?: boolean;
 }
 
 export interface Review {

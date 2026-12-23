@@ -16,6 +16,8 @@ export interface Neighbour {
   tone: Tone;
   /** Similar words get a number, matching the list under the map, and are always shown. */
   number?: number;
+  /** Always shown, e.g. the saved word while you place a similar one. */
+  pinned?: boolean;
 }
 
 type Label = "above" | "below" | "right" | "left" | "none";
@@ -47,7 +49,7 @@ function place(n: HTMLElement, t: Partial<Tone>) {
 function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
   const here: Tone = { formality: tone.formality ?? 0, attitude: tone.attitude ?? 0 };
   // Without a place of its own, a word has no "nearest" words from the list, only similar ones.
-  if (tone.formality === undefined || tone.attitude === undefined) all = all.filter((n) => n.number);
+  if (tone.formality === undefined || tone.attitude === undefined) all = all.filter((n) => n.number || n.pinned);
   // Measured on a narrow phone; on a wider map there is only more room.
   const W = 320;
   const H = 280;
@@ -75,6 +77,7 @@ function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
     const spot = spots.find(([, box]) => free(box));
     if (spot) taken.push(spot[1]);
     if (n.number) shown.push([n, spot?.[0] ?? "none"]);
+    else if (n.pinned) shown.push([n, "above"]);
     else if (spot && n.text.length <= 18 && shown.length < 6) shown.push([n, "above"]);
   }
   return shown;

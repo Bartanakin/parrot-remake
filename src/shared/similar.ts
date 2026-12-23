@@ -1,7 +1,7 @@
 import { clampTone } from "./tone.ts";
 import type { SimilarWord, Word } from "./types.ts";
 
-/** Words close in meaning to a saved one, but elsewhere on the tone map. They come from AI, never from Cambridge. */
+/** Words close in meaning to a saved one, but elsewhere on the tone map. They come from AI or from you, never from Cambridge. */
 
 export const MAX_SIMILAR = 5;
 

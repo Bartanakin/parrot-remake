@@ -5,7 +5,7 @@ import { acceptedOps, BATCH, exportForAi, hasGaps, readAnswer, type Suggestion }
 import { mergeSimilar, sameWord, similarOf } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
-import type { SimilarWord, Word, WordList } from "../shared/types.ts";
+import type { SimilarWord, Tone, Word, WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
@@ -272,20 +272,104 @@ function toneSection(w: Word): string {
   </section>`;
 }
 
-/** Words close in meaning but elsewhere on the map. AI suggestions, so labelled as such. */
+/** Words close in meaning but elsewhere on the map: yours, and AI suggestions, labelled as such. */
 function similarSection(w: Word): string {
   const similar = similarOf(w);
-  if (!similar.length) return "";
+  if (editing?.wordId === w.id) return similarForm(w, editing);
+  const add = `<p><button class="link" data-act="addsimilar" data-id="${esc(w.id)}">＋ Add a similar word</button></p>`;
+  if (!similar.length) return add;
   const store = getStore();
   const row = (s: SimilarWord, i: number) => {
     const saved = Object.values(store.words).some((o) => sameWord(o.headword, s.word));
     const jotted = scratchItems(store).some((o) => sameWord(o.text, s.word));
     return `<li><i style="background:${toneColour(s)}">${i + 1}</i>
-      <div><b>${esc(s.word)}</b> <small class="muted">${esc(toneText(s))}</small><br>${esc(s.note)}</div>
+      <div><b>${esc(s.word)}</b> <small class="muted">${esc(toneText(s))}${s.mine ? "" : " · AI suggestion"}</small>${s.note ? `<br>${esc(s.note)}` : ""}</div>
       ${saved ? `<small class="ok">✓ In Parrot</small>` : jotted ? `<small class="muted">On scratch list</small>` : `<button class="link" data-act="jotsimilar" data-id="${esc(w.id)}" data-n="${i}" title="Add to the scratch list" aria-label="Add ${esc(s.word)} to the scratch list">📝</button>`}
+      <button class="link" data-act="editsimilar" data-id="${esc(w.id)}" data-n="${i}" title="Edit" aria-label="Edit ${esc(s.word)}">✎</button>
       <button class="link danger" data-act="rmsimilar" data-id="${esc(w.id)}" data-n="${i}" title="Remove" aria-label="Remove ${esc(s.word)}">✕</button></li>`;
   };
-  return `<h4 class="similar-head">Similar words <small class="muted">suggested by AI</small></h4><ul class="similar">${similar.map(row).join("")}</ul>`;
+  return `<h4 class="similar-head">Similar words</h4><ul class="similar">${similar.map(row).join("")}</ul>${add}`;
+}
+
+/** The similar word being added (no n) or corrected. Kept here so a redraw doesn't lose it. */
+interface SimilarDraft {
+  wordId: string;
+  n?: number;
+  word: string;
+  note: string;
+  tone?: Tone;
+  /** The tone was copied from that word's own card, not placed here. */
+  copied?: boolean;
+  error?: string;
+}
+let editing: SimilarDraft | undefined;
+
+function similarForm(w: Word, d: SimilarDraft): string {
+  return `<form class="similar-form" data-form="similar">
+    <h4 class="similar-head">${d.n === undefined ? "Add a similar word" : "Edit similar word"}</h4>
+    <input name="word" data-keep="1" data-similar="word" value="${esc(d.word)}" autocomplete="off" autocapitalize="off" maxlength="60" placeholder="Word or phrase close to “${esc(w.headword)}”" aria-label="Similar word" />
+    <input name="note" data-keep="1" data-similar="note" value="${esc(d.note)}" autocomplete="off" maxlength="200" placeholder="How is it different? (optional)" aria-label="How it differs" />
+    <p class="muted" data-similar-tone>${d.tone ? esc(toneText(d.tone)) : "Click the map where it belongs."}</p>
+    <div data-similar-map></div>
+    ${d.error ? `<p class="error-box">⚠ ${esc(d.error)}</p>` : ""}
+    <p class="photo-buttons"><button type="submit">Save</button> <button type="button" class="secondary" data-act="cancelsimilar">Cancel</button></p>
+  </form>`;
+}
+
+function clearSimilarError() {
+  if (editing) editing.error = undefined;
+  app.querySelector(".similar-form .error-box")?.remove();
+}
+
+function openSimilarForm(draft: SimilarDraft) {
+  editing = draft;
+  render();
+  app.querySelector<HTMLInputElement>('[data-similar="word"]')?.focus();
+}
+
+/** The form's own map, with the saved word on it for comparison. */
+function showSimilarMap() {
+  const d = editing;
+  const slot = app.querySelector("[data-similar-map]");
+  const w = d && getStore().words[d.wordId];
+  if (!slot || !w) return;
+  const { formality, attitude } = toneOf(w);
+  slot.append(
+    createToneMap({
+      headword: d.word || "Similar word",
+      tone: d.tone ?? {},
+      neighbours: formality === undefined || attitude === undefined ? [] : [{ text: w.headword, tone: { formality, attitude }, pinned: true }],
+      onChange: (tone) => {
+        d.tone = tone;
+        d.copied = false;
+        clearSimilarError();
+        app.querySelector("[data-similar-tone]")!.textContent = toneText(tone);
+      },
+    }),
+  );
+}
+
+function saveSimilar() {
+  const d = editing;
+  const w = d && getStore().words[d.wordId];
+  if (!w) return;
+  const word = d.word.replace(/\s+/g, " ").trim();
+  const others = similarOf(w).filter((_, i) => i !== d.n);
+  d.error = !word
+    ? "Type the word first."
+    : sameWord(word, w.headword)
+      ? "That's the same word."
+      : others.some((s) => sameWord(s.word, word))
+        ? `“${word}” is already on this card.`
+        : !d.tone
+          ? "Click the map to show where this word belongs."
+          : undefined;
+  (document.activeElement as HTMLElement | null)?.blur();
+  if (d.error || !d.tone) return render();
+  const saved: SimilarWord = { word, note: d.note.replace(/\s+/g, " ").trim(), ...d.tone, mine: true };
+  const similar = d.n === undefined ? [...others, saved] : similarOf(w).map((s, i) => (i === d.n ? saved : s));
+  editing = undefined;
+  commit({ type: "setSimilar", at: now(), wordId: w.id, similar });
 }
 
 /** Draws the maps of the words that are open. In a list that can be 200 words, so not the folded ones. */
@@ -750,6 +834,7 @@ function render() {
   showPhotos();
   showTones();
   showFillMaps();
+  showSimilarMap();
   if (toneFocus) app.querySelector<HTMLElement>(`[data-tone-word="${CSS.escape(toneFocus)}"] .tone-dot`)?.focus({ preventScroll: true });
 }
 
@@ -868,6 +953,18 @@ app.addEventListener("click", (e) => {
     case "rmphoto":
       if (confirm("Remove this photo?")) removePhoto(id!, el.dataset.photo!);
       return;
+    case "addsimilar":
+      return openSimilarForm({ wordId: id!, word: "", note: "" });
+    case "editsimilar": {
+      const w = getStore().words[id!];
+      const n = Number(el.dataset.n);
+      const s = w && similarOf(w)[n];
+      if (s) openSimilarForm({ wordId: w.id, n, word: s.word, note: s.note, tone: { formality: s.formality, attitude: s.attitude } });
+      return;
+    }
+    case "cancelsimilar":
+      editing = undefined;
+      return render();
     case "rmsimilar": {
       const w = getStore().words[id!];
       if (w) commit({ type: "setSimilar", at: now(), wordId: w.id, similar: similarOf(w).filter((_, i) => i !== Number(el.dataset.n)) });
@@ -983,6 +1080,24 @@ app.addEventListener("change", (e) => {
 // Keep what you type or tick on the "Fill in with AI" screen, so a redraw doesn't lose it.
 app.addEventListener("input", (e) => {
   const el = e.target as HTMLInputElement;
+  if (el.dataset.similar) clearSimilarError();
+  if (editing && el.dataset.similar === "word") {
+    editing.word = el.value;
+    // Already in Parrot with a place on the map? Then start from that, unless you placed it yourself.
+    if (!editing.tone || editing.copied) {
+      const known = Object.values(getStore().words).find((o) => o.id !== editing!.wordId && sameWord(o.headword, el.value));
+      const { formality, attitude } = known ? toneOf(known) : ({} as Partial<Tone>);
+      const tone = formality === undefined || attitude === undefined ? undefined : { formality, attitude };
+      if (tone || editing.copied) {
+        editing.tone = tone;
+        editing.copied = !!tone;
+        app.querySelector("[data-similar-tone]")!.textContent = tone ? `${toneText(tone)} (as on its own card)` : "Click the map where it belongs.";
+        app.querySelector("[data-similar-map]")!.replaceChildren();
+        showSimilarMap();
+      }
+    }
+  }
+  if (editing && el.dataset.similar === "note") editing.note = el.value;
   if (el.dataset.fillAnswer !== undefined) fill.answer = el.value;
   if (el.dataset.fillText) fill.suggestions![Number(el.dataset.fillText)].text = el.value;
   if (el.dataset.fillTick) {
@@ -1046,6 +1161,10 @@ app.addEventListener(
 
 app.addEventListener("submit", (e) => {
   const form = e.target as HTMLFormElement;
+  if (form.dataset.form === "similar") {
+    e.preventDefault();
+    return saveSimilar();
+  }
   if (form.dataset.form !== "jot") return;
   e.preventDefault();
   const data = new FormData(form);
