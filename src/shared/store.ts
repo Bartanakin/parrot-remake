@@ -1,5 +1,5 @@
 import { clampTone } from "./tone.ts";
-import { LIST_LIMIT, type Op, type Store, type Word, type WordList } from "./types.ts";
+import { type AiField, LIST_LIMIT, type Op, type Store, type Word, type WordList } from "./types.ts";
 
 export function emptyStore(): Store {
   return { version: 1, updatedAt: new Date(0).toISOString(), lists: [], words: {} };
@@ -48,6 +48,12 @@ function clearScratch(store: Store, headword: string) {
 
 export const scratchItems = (store: Store) =>
   Object.values(store.scratch ?? {}).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+
+/** Filling a field in, or emptying it, yourself starts afresh: an earlier "no" to the AI is forgotten. */
+function undecline(word: Word, field: AiField) {
+  word.declined = word.declined?.filter((f) => f !== field);
+  if (!word.declined?.length) delete word.declined;
+}
 
 /** Applies one operation in place. Operations are safe to replay. */
 export function applyOp(store: Store, op: Op): void {
@@ -104,6 +110,7 @@ export function applyOp(store: Store, op: Op): void {
       if (!word) break;
       if (op.text.trim()) word.myPolish = op.text.trim();
       else delete word.myPolish;
+      undecline(word, "polish");
       word.updatedAt = op.at;
       break;
     case "setContext":
@@ -116,11 +123,17 @@ export function applyOp(store: Store, op: Op): void {
       if (!word) break;
       if (op.tone) word.myTone = { formality: clampTone(op.tone.formality), attitude: clampTone(op.tone.attitude) };
       else delete word.myTone;
+      undecline(word, "tone");
       word.updatedAt = op.at;
       break;
     case "setSimilar":
       if (!word) break;
       word.similar = op.similar;
+      word.updatedAt = op.at;
+      break;
+    case "declineAi":
+      if (!word) break;
+      word.declined = [...new Set([...(word.declined ?? []), ...op.fields])];
       word.updatedAt = op.at;
       break;
     case "addPhoto":

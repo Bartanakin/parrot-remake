@@ -34,6 +34,9 @@ export interface SimilarWord extends Tone {
   mine?: boolean;
 }
 
+/** Your fields that make a word worth sending to an AI while they are empty. */
+export type AiField = "polish" | "tone";
+
 export interface Review {
   at: string;
   result: "known" | "notyet";
@@ -64,6 +67,8 @@ export interface Word {
   myTone?: Tone;
   /** Similar words you accepted; without them, Claude's from `ai` are shown. */
   similar?: SimilarWord[];
+  /** Fields where you turned the AI's suggestion down: they no longer count as missing. */
+  declined?: AiField[];
   /** Cambridge's usage labels, e.g. "informal", "disapproving", "specialized (medical)". */
   labels?: string[];
   /** Your photos for this word. The images are separate files in Drive's app folder. */
@@ -107,7 +112,7 @@ export interface Store {
 }
 
 /** What the extension scrapes from a Cambridge page, before it joins a list. */
-export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint" | "myContext" | "myTone" | "similar" | "photos">;
+export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint" | "myContext" | "myTone" | "similar" | "declined" | "photos">;
 
 /**
  * Every change is an operation. Devices queue operations and replay them on top of the
@@ -127,6 +132,7 @@ export type Op =
   /** null: forget your own placement. */
   | { type: "setTone"; at: string; wordId: string; tone: Tone | null }
   | { type: "setSimilar"; at: string; wordId: string; similar: SimilarWord[] }
+  | { type: "declineAi"; at: string; wordId: string; fields: AiField[] }
   | { type: "addPhoto"; at: string; wordId: string; photo: Photo }
   | { type: "removePhoto"; at: string; wordId: string; photoId: string }
   | { type: "addScratch"; at: string; item: ScratchItem }

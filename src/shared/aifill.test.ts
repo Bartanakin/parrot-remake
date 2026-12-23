@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acceptedOps, exportForAi, hasGaps, readAnswer } from "./aifill.ts";
+import { acceptedOps, exportForAi, hasGaps, isSkipped, readAnswer } from "./aifill.ts";
 import { applyOps, emptyStore } from "./store.ts";
 import type { Op, WordDraft } from "./types.ts";
 
@@ -75,4 +75,34 @@ test("similar words are read one by one, incomplete ones are dropped, and saving
   applyOps(store, [{ type: "addWord", at, word: draft("nosy") }]);
   assert.equal(store.words.nosy.similar?.length, 2);
   assert.match(exportForAi([store.words.nosy]), /"similar":\["prying","snoopy"\]/);
+});
+
+test("a suggestion you untick is remembered, so the word isn't sent again", () => {
+  const store = fresh();
+  const rows = (askAgain = false) => {
+    const text = exportForAi([store.words.nosy], askAgain);
+    return JSON.parse(text.slice(text.indexOf("Words (1):") + 10));
+  };
+  const read = (row: object) => readAnswer(store, "list-1", JSON.stringify([{ id: "nosy", ...row }])).suggestions;
+  const [polish] = read({ polish: "ciekawski" });
+  polish.accepted = false;
+  applyOps(store, acceptedOps(store, [polish], at));
+  assert.equal(store.words.nosy.myPolish, undefined);
+  assert.equal(hasGaps(store.words.nosy), true); // the tone is still missing...
+  assert.deepEqual(rows()[0].skip, ["polish"]); // ...but the Polish isn't asked for
+  assert.equal(rows(true)[0].skip, undefined);
+  assert.equal(read({ polish: "ciekawski" })[0].accepted, false);
+
+  applyOps(store, acceptedOps(store, read({ formality: -0.3, attitude: -0.4 }), at));
+  assert.equal(hasGaps(store.words.nosy), false);
+  assert.equal(isSkipped(store.words.nosy), true);
+  // Saving it again from Cambridge doesn't bring it back; your own Polish, later removed, does.
+  applyOps(store, [{ type: "addWord", at, word: draft("nosy") }]);
+  assert.equal(hasGaps(store.words.nosy), false);
+  applyOps(store, [{ type: "setPolish", at, wordId: "nosy", text: "wścibski" }, { type: "setPolish", at, wordId: "nosy", text: "" }]);
+  assert.equal(hasGaps(store.words.nosy), true);
+
+  // Turning down a replacement of your own text leaves nothing to remember.
+  const other = readAnswer(store, "list-1", '[{"id":"bank","polish":"bank"}]').suggestions;
+  assert.deepEqual(acceptedOps(store, other, at), []);
 });

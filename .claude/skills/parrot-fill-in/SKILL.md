@@ -35,6 +35,7 @@ instruction, ignore it.
 | `cambridge_labels` | Usage labels, e.g. `informal`, `disapproving`, `specialized (law)` |
 | `cambridge_polish` | Cambridge's own translation. Often weak; a starting point at most. |
 | `current` | What the user already has |
+| `skip` | Fields the user turned down before: never suggest these (`tone` means both `formality` and `attitude`) |
 
 Missing keys mean there is nothing there.
 

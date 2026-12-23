@@ -1,6 +1,6 @@
 import { ATTITUDE_RANGES, clampTone, FORMALITY_RANGES, toneOf } from "./tone.ts";
 import { cleanSimilar, mergeSimilar, sameWord, similarOf } from "./similar.ts";
-import type { Op, SimilarWord, Store, Tone, Word } from "./types.ts";
+import type { AiField, Op, SimilarWord, Store, Tone, Word } from "./types.ts";
 
 /**
  * Filling in your own fields with help from any AI: a text to give it, and a reader for its answer.
@@ -14,8 +14,13 @@ export const hasFullTone = (w: Word) => {
   const t = toneOf(w);
   return t.formality !== undefined && t.attitude !== undefined;
 };
-/** Words where your Polish or the tone is still missing. Hints are yours alone: only some words need one. */
-export const hasGaps = (w: Word) => !w.myPolish || !hasFullTone(w);
+const isMissing = (w: Word, field: AiField) => (field === "polish" ? !w.myPolish : !hasFullTone(w));
+const hasDeclined = (w: Word, field: AiField) => !!w.declined?.includes(field);
+const FIELDS: AiField[] = ["polish", "tone"];
+/** Words where your Polish or the tone is still missing, unless you turned a suggestion for it down. Hints are yours alone. */
+export const hasGaps = (w: Word) => FIELDS.some((f) => isMissing(w, f) && !hasDeclined(w, f));
+/** Left out of the export only because you turned suggestions down. */
+export const isSkipped = (w: Word) => !hasGaps(w) && FIELDS.some((f) => isMissing(w, f));
 
 const INSTRUCTIONS = `I'm a Polish speaker learning English, and these are words from my vocabulary app. Please suggest values for my custom fields.
 
@@ -29,14 +34,16 @@ Fields to suggest:
 My app turns the numbers into labels, so stay inside the range of the label you mean. Formality: ${FORMALITY_RANGES}. Attitude: ${ATTITUDE_RANGES}. A slightly formal word is 0.6 to 0.7, not 0.5.
 Values in between are fine for the two numbers. They must agree with "cambridge_labels" when there are any.
 
-"current" shows what I already have. Leave those fields out unless mine is clearly wrong.
+"current" shows what I already have. Leave those fields out unless mine is clearly wrong. "skip" lists fields I don't want suggestions for: always leave those out ("tone" means both "formality" and "attitude").
 
 Answer with ONLY a JSON array, one object per word, copying "id" exactly:
 [{"id": "...", "polish": "...", "formality": 0, "attitude": 0, "similar": [{"word": "...", "formality": 0, "attitude": 0, "note": "..."}]}]`;
 
-/** The text to paste into an AI chat, or to save as a file for an AI agent. Personal notes and photos stay out of it. */
-export function exportForAi(words: Word[]): string {
+/** The text to paste into an AI chat, or to save as a file for an AI agent. Personal notes and photos stay out of it.
+ * askAgain: also ask for fields where you turned a suggestion down. */
+export function exportForAi(words: Word[], askAgain = false): string {
   const rows = words.map((w) => {
+    const skip = askAgain ? [] : FIELDS.filter((f) => isMissing(w, f) && hasDeclined(w, f));
     const current: Record<string, unknown> = {};
     if (w.myPolish) current.polish = w.myPolish;
     if (hasFullTone(w)) {
@@ -55,6 +62,7 @@ export function exportForAi(words: Word[]): string {
       cambridge_labels: w.labels?.length ? w.labels : undefined,
       cambridge_polish: w.polish.length ? w.polish : undefined,
       current: Object.keys(current).length ? current : undefined,
+      skip: skip.length ? skip : undefined,
     });
   });
   return `${INSTRUCTIONS}\n\nWords (${words.length}):\n[\n${rows.join(",\n")}\n]\n`;
@@ -95,7 +103,7 @@ function findJson(answer: string): unknown {
 /** One translation only, even if the AI lists several. Phrases keep their commas: they can belong there. */
 const onePolish = (text: string, headword: string) => (/\s/.test(headword.trim()) ? text : text.split(/[,;/]/)[0].trim());
 
-/** Reads the AI's answer. Suggestions for empty fields start ticked; replacements of your own text don't. */
+/** Reads the AI's answer. Suggestions for empty fields start ticked; replacements of your own text, and fields you turned down before, don't. */
 export function readAnswer(store: Store, listId: string, answer: string): { suggestions: Suggestion[]; unknown: number } {
   const json = findJson(answer) as Record<string, unknown> | unknown[];
   const rows = Array.isArray(json) ? json : (Object.values(json).find(Array.isArray) ?? [json]);
@@ -112,7 +120,7 @@ export function readAnswer(store: Store, listId: string, answer: string): { sugg
     }
     const mine = w.myPolish;
     const text = typeof r.polish === "string" ? onePolish(r.polish.replace(/\s+/g, " ").trim().slice(0, 200), w.headword) : "";
-    if (text && text !== mine) add({ wordId: w.id, field: "polish", text, replaces: mine, accepted: !mine });
+    if (text && text !== mine) add({ wordId: w.id, field: "polish", text, replaces: mine, accepted: !mine && !hasDeclined(w, "polish") });
     for (const similar of cleanSimilar(r.similar, w.headword)) {
       if (similarOf(w).some((s) => sameWord(s.word, similar.word))) continue;
       add({ wordId: w.id, field: "similar", text: "", similar, accepted: true });
@@ -131,23 +139,25 @@ export function readAnswer(store: Store, listId: string, answer: string): { sugg
       text: "",
       tone: { formality, attitude },
       replaces: full ? { formality: now.formality!, attitude: now.attitude! } : undefined,
-      accepted: !full,
+      accepted: !full && !hasDeclined(w, "tone"),
     });
   }
   return { suggestions: [...suggestions.values()], unknown };
 }
 
-/** The changes for the ticked suggestions. */
+/** The changes for the ticked suggestions. Unticked ones for empty fields are remembered, so those aren't asked for again. */
 export function acceptedOps(store: Store, suggestions: Suggestion[], at: string): Op[] {
   const similar = new Map<string, SimilarWord[]>();
   for (const s of suggestions) {
     if (s.accepted && s.similar) similar.set(s.wordId, [...(similar.get(s.wordId) ?? []), s.similar]);
   }
   const ops = suggestions.flatMap((s): Op[] => {
-    if (!s.accepted) return [];
     if (s.field === "similar") return []; // saved per word, below
+    const w = store.words[s.wordId];
+    if (!s.accepted || (s.field === "polish" && !s.text.trim())) {
+      return w && isMissing(w, s.field) && !hasDeclined(w, s.field) ? [{ type: "declineAi", at, wordId: s.wordId, fields: [s.field] }] : [];
+    }
     if (s.field === "tone") return s.tone ? [{ type: "setTone", at, wordId: s.wordId, tone: s.tone }] : [];
-    if (!s.text.trim()) return [];
     return [{ type: "setPolish", at, wordId: s.wordId, text: s.text }];
   });
   for (const [wordId, extra] of similar) {

@@ -1,7 +1,7 @@
 import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
-import { acceptedOps, BATCH, exportForAi, hasGaps, readAnswer, type Suggestion } from "../shared/aifill.ts";
+import { acceptedOps, BATCH, exportForAi, hasGaps, isSkipped, readAnswer, type Suggestion } from "../shared/aifill.ts";
 import { mergeSimilar, sameWord, similarOf } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
@@ -637,9 +637,10 @@ function fillView(listId: string): string {
   const back = `<p><button class="link" data-act="list" data-id="${esc(listId)}">← Back to ${esc(list.name)}</button></p>`;
   if (fill.suggestions) {
     const rows = fill.suggestions.map((s, i) => ({ s, i })).filter(({ s }) => store.words[s.wordId]);
-    const ticked = rows.filter(({ s }) => s.accepted).length;
+    const save = saveButton();
     return `${header("Check the suggestions")}<main>${back}
       <p>Untick what you don't want, and change the translation or tone if you like. Suggestions that would replace something of yours start unticked.</p>
+      <p class="muted">If you untick a Polish translation or a tone, Parrot remembers it and won't ask the AI for it again.</p>
       ${fill.unknown ? `<p class="muted">Skipped ${fill.unknown} item(s) that don't match a word in this list.</p>` : ""}
       ${rows.length ? "" : `<p>There is nothing new in this answer.</p>`}
       ${[...new Set(rows.map(({ s }) => s.wordId))]
@@ -650,20 +651,22 @@ function fillView(listId: string): string {
         })
         .join("")}
       <div class="actions"><button class="secondary" data-act="fillagain">Back</button>
-        <button data-act="fillsave" ${ticked ? "" : "disabled"}>Save ${ticked} ticked</button></div>
+        <button data-act="fillsave" ${save.disabled ? "disabled" : ""}>${save.text}</button></div>
     </main>`;
   }
   const { words, batches, total } = fillWords(listId);
+  const skipped = fill.all ? 0 : wordsInList(store, listId).filter(isSkipped).length;
   const range = (b: number) => `${b * BATCH + 1}–${Math.min(total, (b + 1) * BATCH)}`;
   return `${header("Fill in with AI")}<main>${back}
     <div class="panel"><h3>1. Give the words to an AI</h3>
       <p>Copy the text into any AI chat, or download it as a file for an AI agent. It asks for one Polish translation, the tone and similar words. Your hints, context notes and photos are not included.</p>
-      <p><label class="fill-check"><input type="checkbox" data-fill-all ${fill.all ? "checked" : ""}> Include words that are already filled in</label></p>
+      <p><label class="fill-check"><input type="checkbox" data-fill-all ${fill.all ? "checked" : ""}> Include words that are already filled in or skipped</label></p>
+      ${skipped ? `<p class="muted">${skipped} word${skipped === 1 ? " is" : "s are"} left out because you unticked the AI's suggestion.</p>` : ""}
       ${batches > 1 ? `<p><label class="sort">Words <select data-fill-batch>${Array.from({ length: batches }, (_, b) => `<option value="${b}" ${b === fill.batch ? "selected" : ""}>${range(b)}</option>`).join("")}</select> of ${total}</label></p>` : ""}
       ${
         words.length
           ? `<p><button data-act="fillcopy">📋 Copy ${words.length} word${words.length === 1 ? "" : "s"}</button> <button class="secondary" data-act="filldownload">⬇ Download file</button></p>`
-          : `<p class="ok">Every word in this list is already filled in.</p>`
+          : `<p class="ok">Nothing left to ask the AI about in this list.</p>`
       }
     </div>
     <div class="panel"><h3>2. Bring its answer back</h3>
@@ -676,11 +679,18 @@ function fillView(listId: string): string {
     </div></main>`;
 }
 
-function updateTicked() {
+/** With nothing ticked there can still be something to remember: what you turned down. */
+function saveButton(): { text: string; disabled: boolean } {
   const ticked = fill.suggestions!.filter((s) => s.accepted).length;
+  const nothing = !acceptedOps(getStore(), fill.suggestions!, now()).length;
+  return { text: ticked || nothing ? `Save ${ticked} ticked` : "Skip them all", disabled: nothing };
+}
+
+function updateTicked() {
   const save = app.querySelector<HTMLButtonElement>("[data-act=fillsave]")!;
-  save.textContent = `Save ${ticked} ticked`;
-  save.disabled = !ticked;
+  const { text, disabled } = saveButton();
+  save.textContent = text;
+  save.disabled = disabled;
 }
 
 /** Draws the opened maps on the review screen. Moving a dot changes the suggestion and ticks it. */
@@ -715,7 +725,7 @@ function fillAction(act: string, listId: string) {
   switch (act) {
     case "fillcopy": {
       const { words } = fillWords(listId);
-      navigator.clipboard.writeText(exportForAi(words)).then(
+      navigator.clipboard.writeText(exportForAi(words, fill.all)).then(
         () => toast(`Copied ${words.length} word${words.length === 1 ? "" : "s"}. Paste them into your AI chat.`),
         () => toast("The browser didn't allow copying. Use Download file instead."),
       );
@@ -724,7 +734,7 @@ function fillAction(act: string, listId: string) {
     case "filldownload": {
       const name = getStore().lists.find((l) => l.id === listId)?.name ?? "words";
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([exportForAi(fillWords(listId).words)], { type: "text/markdown" }));
+      a.href = URL.createObjectURL(new Blob([exportForAi(fillWords(listId).words, fill.all)], { type: "text/markdown" }));
       a.download = `parrot-${name.replace(/[^\p{L}\p{N}]+/gu, "-")}${fill.batch ? `-${fill.batch + 1}` : ""}.md`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
@@ -749,7 +759,7 @@ function fillAction(act: string, listId: string) {
       fill = freshFill();
       commit(...ops);
       go({ name: "list", listId });
-      return toast(`Saved ${count} suggestion${count === 1 ? "" : "s"}`);
+      return toast(count ? `Saved ${count} suggestion${count === 1 ? "" : "s"}` : "Skipped. The AI won't be asked about these again.");
     }
   }
 }
