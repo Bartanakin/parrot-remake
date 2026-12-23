@@ -12,16 +12,15 @@ export const hasFullTone = (w: Word) => {
   const t = toneOf(w);
   return t.formality !== undefined && t.attitude !== undefined;
 };
-/** Words where your Polish, your hint or the tone is still missing. */
-export const hasGaps = (w: Word) => !w.myPolish || !w.myHint || !hasFullTone(w);
+/** Words where your Polish or the tone is still missing. Hints are yours alone: only some words need one. */
+export const hasGaps = (w: Word) => !w.myPolish || !hasFullTone(w);
 
 const INSTRUCTIONS = `I'm a Polish speaker learning English, and these are words from my vocabulary app. Please suggest values for my custom fields.
 
 Each word is ONE specific meaning: the one in "definition". Ignore the word's other meanings.
 
 Fields to suggest:
-- "polish": a natural Polish translation of exactly this meaning, 1-3 equivalents separated by commas. "cambridge_polish" is often weak, so don't rely on it.
-- "hint": a short English clue (1-5 words) shown on the front of my flash card, so I know which meaning is being asked for. It must not contain the word itself, its definition or its Polish translation. Example: for "bank" beside a river, "geography".
+- "polish": the ONE most natural Polish translation of exactly this meaning. No alternatives, synonyms or notes. "cambridge_polish" is often weak, so don't rely on it.
 - "formality": a number from -1 to 1. -0.8 vulgar, -0.4 informal (not for formal writing), 0 casual (everyday, like most phrasal verbs), 0.4 standard (a bit stilted in casual talk, like "continue"), 0.8 formal or specialised.
 - "attitude": a number from -1 to 1. -0.8 offensive, -0.4 disapproving, 0 neutral, 0.4 approving, 0.8 admiring. Most words are 0.
 Values in between are fine for the two numbers. They must agree with "cambridge_labels" when there are any.
@@ -29,14 +28,13 @@ Values in between are fine for the two numbers. They must agree with "cambridge_
 "current" shows what I already have. Leave those fields out unless mine is clearly wrong.
 
 Answer with ONLY a JSON array, one object per word, copying "id" exactly:
-[{"id": "...", "polish": "...", "hint": "...", "formality": 0, "attitude": 0}]`;
+[{"id": "...", "polish": "...", "formality": 0, "attitude": 0}]`;
 
 /** The text to paste into an AI chat, or to save as a file for an AI agent. Personal notes and photos stay out of it. */
 export function exportForAi(words: Word[]): string {
   const rows = words.map((w) => {
     const current: Record<string, unknown> = {};
     if (w.myPolish) current.polish = w.myPolish;
-    if (w.myHint) current.hint = w.myHint;
     if (hasFullTone(w)) {
       const t = toneOf(w);
       current.formality = Number(t.formality!.toFixed(2));
@@ -59,8 +57,8 @@ export function exportForAi(words: Word[]): string {
 
 export interface Suggestion {
   wordId: string;
-  field: "polish" | "hint" | "tone";
-  /** For polish and hint; you can edit it before saving. */
+  field: "polish" | "tone";
+  /** The Polish translation; you can edit it before saving. */
   text: string;
   tone?: Tone;
   /** What you have now, if the suggestion would replace it. */
@@ -87,6 +85,9 @@ function findJson(answer: string): unknown {
   throw new Error("Couldn't find complete JSON in this answer. It may have been cut off: ask the AI to send only the JSON array again, or use fewer words at a time.");
 }
 
+/** One translation only, even if the AI lists several. Phrases keep their commas: they can belong there. */
+const onePolish = (text: string, headword: string) => (/\s/.test(headword.trim()) ? text : text.split(/[,;/]/)[0].trim());
+
 /** Reads the AI's answer. Suggestions for empty fields start ticked; replacements of your own text don't. */
 export function readAnswer(store: Store, listId: string, answer: string): { suggestions: Suggestion[]; unknown: number } {
   const json = findJson(answer) as Record<string, unknown> | unknown[];
@@ -102,10 +103,9 @@ export function readAnswer(store: Store, listId: string, answer: string): { sugg
       unknown++;
       continue;
     }
-    for (const [field, mine] of [["polish", w.myPolish], ["hint", w.myHint]] as const) {
-      const text = typeof r[field] === "string" ? (r[field] as string).replace(/\s+/g, " ").trim().slice(0, 200) : "";
-      if (text && text !== mine) add({ wordId: w.id, field, text, replaces: mine, accepted: !mine });
-    }
+    const mine = w.myPolish;
+    const text = typeof r.polish === "string" ? onePolish(r.polish.replace(/\s+/g, " ").trim().slice(0, 200), w.headword) : "";
+    if (text && text !== mine) add({ wordId: w.id, field: "polish", text, replaces: mine, accepted: !mine });
     const now = toneOf(w);
     const num = (v: unknown, known?: number) => (typeof v === "number" && Number.isFinite(v) ? clampTone(v) : known);
     const formality = num(r.formality, now.formality);
@@ -132,6 +132,6 @@ export function acceptedOps(suggestions: Suggestion[], at: string): Op[] {
     if (!s.accepted) return [];
     if (s.field === "tone") return s.tone ? [{ type: "setTone", at, wordId: s.wordId, tone: s.tone }] : [];
     if (!s.text.trim()) return [];
-    return [{ type: s.field === "polish" ? "setPolish" : "setHint", at, wordId: s.wordId, text: s.text }];
+    return [{ type: "setPolish", at, wordId: s.wordId, text: s.text }];
   });
 }

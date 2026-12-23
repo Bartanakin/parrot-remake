@@ -494,7 +494,7 @@ function listView(listId: string): string {
     ${wordRows(words, false)}</main>`;
 }
 
-/* Filling in Polish, hints and tone with any AI: copy the words out, paste its answer back, tick what you like. */
+/* Filling in Polish and tone with any AI: copy the words out, paste its answer back, tick what you like. */
 const freshFill = () => ({ batch: 0, all: false, answer: "", error: "", unknown: 0, suggestions: undefined as Suggestion[] | undefined });
 let fill = freshFill();
 
@@ -506,7 +506,7 @@ function fillWords(listId: string): { words: Word[]; batches: number; total: num
 }
 
 function suggestionRow(s: Suggestion, i: number): string {
-  const label = { polish: "🇵🇱 Polish", hint: "💬 Hint", tone: "🎨 Tone" }[s.field];
+  const label = { polish: "🇵🇱 Polish", tone: "🎨 Tone" }[s.field];
   const old = typeof s.replaces === "string" ? s.replaces : s.replaces && toneText(s.replaces);
   const chip = s.tone && `<span class="tone-chip"><i style="background:${toneColour(s.tone)}"></i>${esc(toneText(s.tone))}</span>`;
   return `<div class="fill-row">
@@ -543,7 +543,7 @@ function fillView(listId: string): string {
   const range = (b: number) => `${b * BATCH + 1}–${Math.min(total, (b + 1) * BATCH)}`;
   return `${header("Fill in with AI")}<main>${back}
     <div class="panel"><h3>1. Give the words to an AI</h3>
-      <p>Copy the text into any AI chat, or download it as a file for an AI agent. It asks for your Polish translation, hint and tone. Your context notes and photos are not included.</p>
+      <p>Copy the text into any AI chat, or download it as a file for an AI agent. It asks for one Polish translation and the tone. Your hints, context notes and photos are not included.</p>
       <p><label class="fill-check"><input type="checkbox" data-fill-all ${fill.all ? "checked" : ""}> Include words that are already filled in</label></p>
       ${batches > 1 ? `<p><label class="sort">Words <select data-fill-batch>${Array.from({ length: batches }, (_, b) => `<option value="${b}" ${b === fill.batch ? "selected" : ""}>${range(b)}</option>`).join("")}</select> of ${total}</label></p>` : ""}
       ${

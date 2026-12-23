@@ -29,17 +29,17 @@ test("the export has the words and what is filled in, but not your private notes
 
 test("suggestions fill gaps by default and never replace your text unasked", () => {
   const store = fresh();
-  const answer = 'Sure [here you go]:\n```json\n[{"id":"nosy","polish":" wścibski ","hint":"character","formality":-0.3,"attitude":-0.4},{"id":"bank","polish":"bank","hint":"","formality":"x"},{"id":"made-up","polish":"?"}]\n```\nAnything else?';
+  const answer = 'Sure [here you go]:\n```json\n[{"id":"nosy","polish":" wścibski, ciekawski ","hint":"character","formality":-0.3,"attitude":-0.4},{"id":"bank","polish":"bank","hint":"","formality":"x"},{"id":"made-up","polish":"?"}]\n```\nAnything else?';
   const { suggestions, unknown } = readAnswer(store, "list-1", answer);
   assert.equal(unknown, 1);
   assert.deepEqual(suggestions.map((s) => [s.wordId, s.field, s.accepted]), [
     ["nosy", "polish", true],
-    ["nosy", "hint", true],
     ["nosy", "tone", true],
     ["bank", "polish", false],
   ]);
   applyOps(store, acceptedOps(suggestions, at));
-  assert.equal(store.words.nosy.myPolish, "wścibski");
+  assert.equal(store.words.nosy.myPolish, "wścibski"); // one translation, though the AI gave two
+  assert.equal(store.words.nosy.myHint, undefined); // a hint from the AI is ignored
   assert.deepEqual(store.words.nosy.myTone, { formality: -0.3, attitude: -0.4 });
   assert.equal(store.words.bank.myPolish, "brzeg");
   assert.equal(hasGaps(store.words.nosy), false);
@@ -50,9 +50,9 @@ test("suggestions fill gaps by default and never replace your text unasked", () 
 
 test("a wrapped answer works; a cut-off or unrelated one is refused", () => {
   const store = fresh();
-  assert.equal(readAnswer(store, "list-1", '{"words":[{"id":"nosy","hint":"character"}]}').suggestions.length, 1);
-  assert.equal(readAnswer(store, "list-1", '{"id":"nosy","hint":"character"}').suggestions.length, 1);
+  assert.equal(readAnswer(store, "list-1", '{"words":[{"id":"nosy","polish":"wścibski"}]}').suggestions.length, 1);
+  assert.equal(readAnswer(store, "list-1", '{"id":"nosy","polish":"wścibski"}').suggestions.length, 1);
   assert.throws(() => readAnswer(store, "list-1", '[{"id":"nosy","polish":"wści'), /cut off/);
   assert.throws(() => readAnswer(store, "list-1", "I can't help with that."), /JSON/);
-  assert.deepEqual(readAnswer(store, "other-list", '[{"id":"nosy","hint":"x"}]'), { suggestions: [], unknown: 1 });
+  assert.deepEqual(readAnswer(store, "other-list", '[{"id":"nosy","polish":"x"}]'), { suggestions: [], unknown: 1 });
 });

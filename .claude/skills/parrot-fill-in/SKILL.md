@@ -1,6 +1,6 @@
 ---
 name: parrot-fill-in
-description: Suggests Polish translations, flash-card hints and tone (formality, attitude) for words exported from the Parrot vocabulary app, and writes an answer file that Parrot can read back. Use when the user gives you a Parrot export (a parrot-*.md file, or text ending in a "Words (N):" JSON list) or asks to fill in, translate or suggest fields for their Parrot words.
+description: Suggests one Polish translation and the tone (formality, attitude) for words exported from the Parrot vocabulary app, and writes an answer file that Parrot can read back. Use when the user gives you a Parrot export (a parrot-*.md file, or text ending in a "Words (N):" JSON list) or asks to fill in, translate or suggest fields for their Parrot words.
 ---
 
 # Filling in Parrot words
@@ -44,27 +44,23 @@ A JSON array and nothing else:
 
 ```json
 [
-  { "id": "ID_00012345_01", "polish": "wścibski", "hint": "character", "formality": -0.2, "attitude": -0.4 }
+  { "id": "ID_00012345_01", "polish": "wścibski", "formality": -0.2, "attitude": -0.4 }
 ]
 ```
+
+Never suggest a hint. Hints are the user's own and only needed for a less obvious meaning of a word.
 
 Leave out a field the user already has in `current`, unless theirs is clearly wrong. Parrot shows
 replacements unticked. Leave out a field you can't judge; don't guess. Keep the word's object even if
 only `id` is left in it.
 
 ### `polish`
-- What a native speaker would say for exactly this meaning: 1-3 equivalents, best first, separated by commas.
+- Exactly **one** translation: what a native speaker would most naturally say for this meaning.
+  No alternatives, synonyms or notes in brackets.
 - Match the part of speech and, where possible, the register: an informal word gets an informal equivalent.
 - Give verbs in the infinitive. Add the other aspect only if it matters.
 - For phrasal verbs and idioms, translate the whole phrase, never word for word.
 - Watch for false friends: *eventually* is "w końcu", not "ewentualnie".
-
-### `hint`
-Shown on the front of the card, so the user knows **which meaning** is asked for without being given the answer.
-- 1-5 English words: a topic, a situation or a typical object.
-- Never include the word itself or a form of it, its definition, a close synonym or any Polish.
-- If the list has the same word more than once, the hints must tell the meanings apart.
-- Good: *bank* (of a river) → "geography"; *run* (a company) → "business". Bad: *bank* → "side of a river".
 
 ### `formality` (-1 to 1)
 
