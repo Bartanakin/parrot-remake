@@ -54,7 +54,7 @@ async function status(error?: string): Promise<Status> {
     signedIn: !!token && token.expiresAt > Date.now(),
     pending: pending.length,
     savedIds: [...new Set([...words.map((w) => w.id), ...pendingIds])],
-    saved: Object.fromEntries(words.map((w) => [w.id, { listId: w.listId, myPolish: w.myPolish, myHint: w.myHint, myContext: w.myContext }])),
+    saved: Object.fromEntries(words.map((w) => [w.id, { listId: w.listId, myPolish: w.myPolish, myHint: w.myHint, myContext: w.myContext, myTone: w.myTone, aiTone: w.ai?.tone }])),
     lastListId: store.lists.some((l) => l.id === lastListId) ? lastListId : store.lists.at(-1)?.id,
     wordCount: words.length,
     learntCount: words.filter((w) => w.learntAt).length,

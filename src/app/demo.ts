@@ -27,6 +27,7 @@ export function demoStore(): Store {
           { phrase: "look closely", example: "If you look closely, you can see the crack.", polish: "przyjrzeć się" },
           { phrase: "look away", example: "She looked away, embarrassed.", polish: "odwrócić wzrok" },
         ],
+        tone: { formality: 0.05, attitude: 0.02 },
         prepositions: ["look at something", "look out of the window"],
         nuance: "Neutral and very common. 'Look' is deliberate; 'see' is what reaches your eyes.",
         polish: ["patrzeć", "spojrzeć", "popatrzeć"],
@@ -40,6 +41,10 @@ export function demoStore(): Store {
       examples: ["Leather is very much in fashion this season, as is the ubiquitous denim."],
       url: "https://dictionary.cambridge.org/dictionary/english/ubiquitous", learntAt: at,
     }),
+    mk({ id: "demo-4", headword: "nosy", pos: "adjective", definition: "too interested in what other people are doing", labels: ["disapproving"], url: "https://dictionary.cambridge.org/dictionary/english/nosy" }),
+    mk({ id: "demo-5", headword: "commence", pos: "verb", definition: "to begin something", labels: ["formal"], myTone: { formality: 0.85, attitude: 0 }, url: "https://dictionary.cambridge.org/dictionary/english/commence" }),
+    mk({ id: "demo-6", headword: "bastard", pos: "noun", definition: "an unpleasant person", labels: ["offensive"], myTone: { formality: -0.7, attitude: -0.8 }, url: "https://dictionary.cambridge.org/dictionary/english/bastard" }),
+    mk({ id: "demo-7", headword: "diligent", pos: "adjective", definition: "careful and using a lot of effort", labels: ["approving"], myTone: { formality: 0.45, attitude: 0.45 }, url: "https://dictionary.cambridge.org/dictionary/english/diligent" }),
   ];
   return { version: 1, updatedAt: at, lists: [{ id: "list-1", name: "List 1", createdAt: at }], words: Object.fromEntries(words.map((w) => [w.id, w])) };
 }

@@ -24,6 +24,18 @@ const ContextSchema = z.object({
   polishNote: z
     .string()
     .describe("1-3 sentences in English: how those Polish equivalents differ, and any trap for Polish speakers (false friends, different prepositions or grammar)"),
+  tone: z
+    .object({
+      formality: z
+        .number()
+        .describe(
+          "-1 to 1. -0.8 vulgar; -0.4 informal, unsuitable for formal writing; 0 casual, everyday, like most phrasal verbs ('keep on'); 0.4 standard, slightly stilted in casual talk ('continue'); 0.8 formal or specialised, as in court. Use values in between when they fit better",
+        ),
+      attitude: z
+        .number()
+        .describe("-1 to 1: what the word itself conveys about its subject. -0.8 offensive; -0.4 disapproving; 0 neutral; 0.4 approving; 0.8 admiring, strong praise. Most words are near 0"),
+    })
+    .describe("Where this exact meaning sits on two scales. Must agree with Cambridge's usage labels when given"),
 });
 
 const SYSTEM = `You help an advanced Polish learner of English understand vocabulary deeply.
@@ -41,6 +53,7 @@ export async function moreContext(word: Word): Promise<AiContext> {
     word.guideword && `Guideword: ${word.guideword}`,
     `Cambridge definition: ${word.definition}`,
     word.grammar.length && `Grammar: ${word.grammar.join("; ")}`,
+    word.labels?.length && `Cambridge usage labels: ${word.labels.join(", ")}`,
     word.examples.length && `Cambridge examples:\n${word.examples.map((e) => `- ${e}`).join("\n")}`,
   ]
     .filter(Boolean)

@@ -1,6 +1,6 @@
 // Bundles the Firefox extension into dist/extension (load it from about:debugging).
 import { build } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const env = existsSync(".env")
   ? Object.fromEntries(
@@ -23,6 +23,7 @@ await build({
   define: { __GOOGLE_CLIENT_ID__: JSON.stringify(env.VITE_GOOGLE_CLIENT_ID ?? "") },
 });
 
-for (const f of ["manifest.json", "popup.html", "content.css"]) cpSync(`src/extension/${f}`, `${out}/${f}`);
+for (const f of ["manifest.json", "popup.html"]) cpSync(`src/extension/${f}`, `${out}/${f}`);
+writeFileSync(`${out}/content.css`, readFileSync("src/extension/content.css", "utf8") + readFileSync("src/shared/tone.css", "utf8"));
 cpSync("src/app/public/icon.svg", `${out}/icon.svg`);
 console.log(`Extension built in ${out}${env.VITE_GOOGLE_CLIENT_ID ? "" : " (no Google client ID yet: see README)"}`);

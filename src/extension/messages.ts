@@ -1,4 +1,4 @@
-import type { Op } from "../shared/types.ts";
+import type { Op, Tone } from "../shared/types.ts";
 
 export type Request =
   | { kind: "save"; ops: Op[] }
@@ -14,7 +14,7 @@ export interface Status {
   learntCount: number;
   lists: { id: string; name: string; count: number }[];
   /** Details of saved words, to fill in the save form. */
-  saved: Record<string, { listId: string; myPolish?: string; myHint?: string; myContext?: string }>;
+  saved: Record<string, { listId: string; myPolish?: string; myHint?: string; myContext?: string; myTone?: Tone; aiTone?: Tone }>;
   /** The list you last saved into. */
   lastListId?: string;
   redirectUrl: string;

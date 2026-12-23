@@ -13,7 +13,15 @@ export interface AiContext {
   polish: string[];
   /** How the Polish equivalents differ, and traps for Polish speakers. */
   polishNote?: string;
+  /** Claude's suggestion; missing in answers from before the map existed. */
+  tone?: Tone;
   generatedAt: string;
+}
+
+/** Both from -1 to 1. formality: vulgar → formal. attitude: offensive → admiring. */
+export interface Tone {
+  formality: number;
+  attitude: number;
 }
 
 export interface Review {
@@ -42,6 +50,10 @@ export interface Word {
   myHint?: string;
   /** Where you met the word: a situation, a sentence you heard, anything that helps it stick. */
   myContext?: string;
+  /** Where you placed the word on the tone map. */
+  myTone?: Tone;
+  /** Cambridge's usage labels, e.g. "informal", "disapproving", "specialized (medical)". */
+  labels?: string[];
   /** Your photos for this word. The images are separate files in Drive's app folder. */
   photos?: Photo[];
   url: string;
@@ -83,7 +95,7 @@ export interface Store {
 }
 
 /** What the extension scrapes from a Cambridge page, before it joins a list. */
-export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint" | "myContext" | "photos">;
+export type WordDraft = Omit<Word, "listId" | "addedAt" | "updatedAt" | "learntAt" | "reviews" | "ai" | "myPolish" | "myHint" | "myContext" | "myTone" | "photos">;
 
 /**
  * Every change is an operation. Devices queue operations and replay them on top of the
@@ -100,6 +112,8 @@ export type Op =
   | { type: "setPolish"; at: string; wordId: string; text: string }
   | { type: "setHint"; at: string; wordId: string; text: string }
   | { type: "setContext"; at: string; wordId: string; text: string }
+  /** null: forget your own placement. */
+  | { type: "setTone"; at: string; wordId: string; tone: Tone | null }
   | { type: "addPhoto"; at: string; wordId: string; photo: Photo }
   | { type: "removePhoto"; at: string; wordId: string; photoId: string }
   | { type: "addScratch"; at: string; item: ScratchItem }

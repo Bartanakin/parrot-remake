@@ -1,5 +1,8 @@
+import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
+import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
+import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
 import type { Word, WordList } from "../shared/types.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
@@ -246,6 +249,59 @@ function showPhotos() {
   }
 }
 
+/** How formal and how positive the word is. The map itself is drawn by showTones after a render. */
+function toneSection(w: Word): string {
+  const t = toneOf(w);
+  const sources = [...new Set([t.sources.formality, t.sources.attitude].filter(Boolean))];
+  const from = w.myTone ? "placed by you" : sources.map((s) => (s === "Claude" ? "suggested by Claude" : `from ${s}`)).join(", ");
+  const missing = t.formality === undefined ? "formality" : t.attitude === undefined ? "attitude" : "";
+  const status = isPlaced(t)
+    ? `<b>${esc(toneText(t))}</b> <span class="muted">${from}${missing ? `; ${missing} not known yet` : ""}</span>`
+    : `<span class="muted">Not placed yet. Click where this word belongs, or use More context and Claude will suggest a place.</span>`;
+  return `<section class="tone" data-tone-word="${esc(w.id)}">
+    <h4>🎨 Tone</h4>
+    <div data-tone-map></div>
+    <p class="tone-status">${status}
+      ${w.myTone ? `<button class="link" data-act="resettone" data-id="${esc(w.id)}">Undo my placement</button>` : ""}
+      ${w.labels?.length ? `<br><span class="muted">Cambridge: ${w.labels.map(esc).join(", ")}</span>` : ""}</p>
+    <div data-tone-scene></div>
+  </section>`;
+}
+
+/** Draws the maps of the words that are open. In a list that can be 200 words, so not the folded ones. */
+function showTones() {
+  for (const section of app.querySelectorAll<HTMLElement>("[data-tone-word]")) {
+    const folded = section.closest("details");
+    const slot = section.querySelector("[data-tone-map]")!;
+    if ((folded && !folded.open) || slot.hasChildNodes()) continue;
+    const store = getStore();
+    const w = store.words[section.dataset.toneWord!];
+    if (!w) continue;
+    const tone = toneOf(w);
+    const neighbours: Neighbour[] = wordsInList(store, w.listId).flatMap((o) => {
+      const { formality, attitude } = toneOf(o);
+      return o.id === w.id || o.headword === w.headword || formality === undefined || attitude === undefined ? [] : [{ text: o.headword, tone: { formality, attitude } }];
+    });
+    slot.append(
+      createToneMap({
+        headword: w.headword,
+        tone,
+        neighbours,
+        onChange: (t) => commit({ type: "setTone", at: now(), wordId: w.id, tone: t }),
+      }),
+    );
+    const scene = createToneScene(w.headword, tone);
+    if (scene) section.querySelector("[data-tone-scene]")!.append(scene);
+  }
+}
+
+/** The word's map colour and its place in words, for lists. */
+function toneChip(w: Word): string {
+  const t = toneOf(w);
+  if (!isPlaced(t)) return "";
+  return `<span class="tone-chip"><i style="background:${toneColour(t)}"></i>${esc(toneText(t))}</span>`;
+}
+
 function cardBack(w: Word): string {
   const ai = w.ai;
   const busy = aiBusy.has(w.id);
@@ -282,6 +338,7 @@ function cardBack(w: Word): string {
       ${w.grammar.length ? `<p class="grammar"><b>Grammar &amp; prepositions:</b> ${w.grammar.map((g) => `<span class="tag">${esc(g)}</span>`).join(" ")}</p>` : ""}
       ${w.examples.length ? `<ul class="examples">${w.examples.map((e) => `<li>${mark(e, w)}</li>`).join("")}</ul>` : ""}
     </div>
+    ${toneSection(w)}
     <label class="polish">🇵🇱 <input data-polish="${esc(w.id)}" value="${esc(w.myPolish)}" placeholder="Your Polish translation" /></label>
     <label class="polish" title="Shown on the front of the flip card">💬 <input data-hint="${esc(w.id)}" value="${esc(w.myHint)}" placeholder="Your hint for the front of the card${w.guideword ? `, e.g. ${esc(w.guideword.toLowerCase())}` : ""}" /></label>
     ${hints.length ? `<p class="hint">Cambridge suggests: ${hints.map((h) => `<button class="chip" data-use-polish="${esc(h)}" data-id="${esc(w.id)}">${esc(h)}</button>`).join(" ")}</p>` : ""}
@@ -413,7 +470,7 @@ function sortLists(store: ReturnType<typeof getStore>, lists: WordList[]): WordL
 function wordRows(words: Word[], learnt: boolean): string {
   return `<ul class="words">${words
     .map(
-      (w) => `<li><details data-word="${esc(w.id)}" ${openWords.has(w.id) ? "open" : ""}><summary><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.myPolish ?? w.definition)}</span></summary>
+      (w) => `<li><details data-word="${esc(w.id)}" ${openWords.has(w.id) ? "open" : ""}><summary><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.myPolish ?? w.definition)}</span>${toneChip(w)}</summary>
         <div class="prons">${pronButtons(w)}</div>${cardBack(w)}
         ${learnt ? `<button class="secondary" data-act="unlearn" data-id="${esc(w.id)}">Back to reviewing</button>` : ""}
         <button class="link danger" data-act="delete" data-id="${esc(w.id)}">Delete word</button>
@@ -497,7 +554,11 @@ function settings(from?: View): string {
 function render() {
   const focused = (document.activeElement as HTMLElement | null)?.dataset;
   const focusedPolish = focused?.polish ?? focused?.hint ?? focused?.context ?? (focused?.keep && (document.activeElement as HTMLInputElement).value ? "typing" : undefined);
-  if (focusedPolish) return; // don't wipe what is being typed
+  if (focusedPolish || isDraggingTone()) return; // don't wipe what is being typed or dragged
+  // Arrow keys on the tone map: keep the focus on the same word's dot.
+  const toneFocus = document.activeElement?.classList.contains("tone-dot")
+    ? document.activeElement.closest<HTMLElement>("[data-tone-word]")?.dataset.toneWord
+    : undefined;
   app.innerHTML =
     view.name === "home" ? home()
     : view.name === "review" ? review(view)
@@ -507,6 +568,8 @@ function render() {
     : settings(view.from);
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
   showPhotos();
+  showTones();
+  if (toneFocus) app.querySelector<HTMLElement>(`[data-tone-word="${CSS.escape(toneFocus)}"] .tone-dot`)?.focus({ preventScroll: true });
 }
 
 /* ---------------- actions ---------------- */
@@ -606,6 +669,7 @@ app.addEventListener("click", (e) => {
     case "rmphoto":
       if (confirm("Remove this photo?")) removePhoto(id!, el.dataset.photo!);
       return;
+    case "resettone": return commit({ type: "setTone", at: now(), wordId: id!, tone: null });
     case "unscratch": return commit({ type: "removeScratch", at: now(), id: id! });
     case "list": return go({ name: "list", listId: id! });
     case "review": return startReview(id);
@@ -732,8 +796,10 @@ app.addEventListener(
     const d = e.target as HTMLDetailsElement;
     const id = d.dataset?.word;
     if (!id) return;
-    if (d.open) openWords.add(id);
-    else openWords.delete(id);
+    if (d.open) {
+      openWords.add(id);
+      showTones();
+    } else openWords.delete(id);
   },
   true,
 );

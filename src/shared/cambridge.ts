@@ -39,6 +39,25 @@ export function entryBlocks(doc: Document): Element[] {
   return dict ? [...dict.querySelectorAll(".entry-body__el, .pv-block, .idiom-block")] : [];
 }
 
+/**
+ * Usage labels ("informal", "disapproving") and subject labels ("medical") for one meaning:
+ * its own, plus those that apply to the whole entry (or to the phrase, for phrases inside an entry).
+ */
+function usageLabels(block: Element, def: Element): string[] {
+  const phraseHead = def.closest(".phrase-block")?.querySelector(".phrase-head");
+  const entryHead = block.querySelector(".pos-header") ?? block.querySelector(".di-head, .idiom-block .di-title");
+  const heads = [def.querySelector(".ddef_h"), phraseHead ?? entryHead];
+  const labels = heads.flatMap((head) =>
+    [...(head?.querySelectorAll(".usage, .domain, .work_subject") ?? [])]
+      // Not labels on spelling variants, pronunciations or irregular forms.
+      .filter((l) => !l.closest(".spellvar, .dpron-i, .irreg-infls, .var"))
+      .map((l) => (l.classList.contains("usage") ? text(l) : `specialized (${text(l).toLowerCase()})`)),
+  );
+  const unique = [...new Set(labels.filter(Boolean))];
+  // "specialized" + "specialized (law)" says the same thing twice.
+  return unique.some((l) => l.startsWith("specialized (")) ? unique.filter((l) => l !== "specialized") : unique;
+}
+
 /** One draft per meaning (def-block) inside an entry block. */
 export function readSenses(block: Element, pageUrl: string): { el: Element; draft: WordDraft }[] {
   const headword = text(block.querySelector(".headword")) || text(block.ownerDocument.querySelector(".headword"));
@@ -70,6 +89,7 @@ export function readSenses(block: Element, pageUrl: string): { el: Element; draf
         level: text(el.querySelector(".epp-xref")) || undefined,
         definition: text(el.querySelector(".def")).replace(/:$/, ""),
         grammar,
+        labels: usageLabels(block, el),
         examples,
         polish: [],
         url: pageUrl.split("#")[0],

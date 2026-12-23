@@ -1,5 +1,7 @@
 import { CAMBRIDGE, entryBlocks, fetchPolish, polishFor, readAllSenses, readSenses } from "../shared/cambridge.ts";
-import type { Op, WordDraft } from "../shared/types.ts";
+import { isPlaced, toneOf, toneText } from "../shared/tone.ts";
+import { createToneMap } from "../shared/tonemap.ts";
+import type { AiContext, Op, Tone, WordDraft } from "../shared/types.ts";
 import { send, type SaveResult, type Status } from "./messages.ts";
 
 const isEntryPage = /\/dictionary\/english\/[^/]+/.test(location.pathname);
@@ -38,7 +40,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return node;
 }
 
-/** One form for everything: which list, your Polish, your hint, your context. Enter saves (Shift+Enter: new line), Escape closes. */
+/** One form for everything: which list, your Polish, your hint, your context, its tone. Enter saves (Shift+Enter: new line), Escape closes. */
 function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => void) {
   document.querySelector(".parrot-form")?.remove();
   const s = status!;
@@ -89,6 +91,19 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     placeholder: "Where you met this word, a sentence, a situation…",
   });
 
+  // The tone map: starts from your earlier placement, Cambridge's labels or Claude's suggestion.
+  const known = toneOf({ myTone: saved?.myTone, labels: draft.labels, ai: saved?.aiTone && ({ tone: saved.aiTone } as AiContext) });
+  let tone: Tone | undefined;
+  const toneNote = el("small", { textContent: isPlaced(known) ? toneText(known) : "Optional: click where it belongs" });
+  const toneMap = createToneMap({
+    headword: draft.headword,
+    tone: known,
+    onChange: (t) => {
+      tone = t;
+      toneNote.textContent = toneText(t);
+    },
+  });
+
   const saveBtn = el("button", { type: "button", className: "parrot-primary", textContent: saved ? "Save changes" : "Save to Parrot" });
   const cancel = el("button", { type: "button", className: "parrot-secondary", textContent: "Cancel" });
   const form = el(
@@ -101,6 +116,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     chips,
     el("label", { className: "parrot-row" }, "💬 Hint", hint),
     el("label", { className: "parrot-row" }, "📍 Context", context),
+    el("div", { className: "parrot-row parrot-tone" }, "🎨 Tone", el("div", {}, toneMap, toneNote)),
     el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { textContent: "Enter saves · Shift+Enter new line · Esc closes" })),
   );
 
@@ -115,6 +131,7 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     if (polish.value.trim() !== (saved?.myPolish ?? "")) ops.push({ type: "setPolish", at, wordId: draft.id, text: polish.value });
     if (hint.value.trim() !== (saved?.myHint ?? "")) ops.push({ type: "setHint", at, wordId: draft.id, text: hint.value });
     if (context.value.trim() !== (saved?.myContext ?? "")) ops.push({ type: "setContext", at, wordId: draft.id, text: context.value });
+    if (tone) ops.push({ type: "setTone", at, wordId: draft.id, tone });
     saveBtn.disabled = true;
     saveBtn.textContent = "Saving…";
     const result = await save(ops);

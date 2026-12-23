@@ -1,3 +1,4 @@
+import { clampTone } from "./tone.ts";
 import { LIST_LIMIT, type Op, type Store, type Word, type WordList } from "./types.ts";
 
 export function emptyStore(): Store {
@@ -109,6 +110,12 @@ export function applyOp(store: Store, op: Op): void {
       if (!word) break;
       if (op.text.trim()) word.myContext = op.text.trim();
       else delete word.myContext;
+      word.updatedAt = op.at;
+      break;
+    case "setTone":
+      if (!word) break;
+      if (op.tone) word.myTone = { formality: clampTone(op.tone.formality), attitude: clampTone(op.tone.attitude) };
+      else delete word.myTone;
       word.updatedAt = op.at;
       break;
     case "addPhoto":

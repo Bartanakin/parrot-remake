@@ -1,0 +1,35 @@
+/* The tone map, shared by the app and the Cambridge save form. */
+.tone-map {
+  position: relative;
+  height: 280px;
+  border: 1px solid var(--line, #dde5df);
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: crosshair;
+  color: var(--ink, #1f2a24);
+  background:
+    linear-gradient(to bottom, rgba(47, 158, 91, 0.6), rgba(47, 158, 91, 0) 48%),
+    linear-gradient(to top, rgba(208, 47, 47, 0.62), rgba(208, 47, 47, 0) 48%),
+    linear-gradient(to right, rgba(156, 92, 36, 0.8), rgba(156, 92, 36, 0) 48%),
+    linear-gradient(to left, rgba(47, 111, 196, 0.6), rgba(47, 111, 196, 0) 48%),
+    var(--card, #fff);
+}
+.tone-map .tone-axis { position: absolute; background: currentColor; opacity: 0.35; pointer-events: none; }
+.tone-map .tone-axis-x { left: 0; right: 0; top: 50%; height: 1px; }
+.tone-map .tone-axis-y { top: 0; bottom: 0; left: 50%; width: 1px; }
+.tone-map .tone-label { position: absolute; font: 500 12px/16px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.tone-map .tone-label-x { top: calc(50% + 3px); transform: translateX(-50%); }
+.tone-map .tone-label-y { left: calc(50% + 7px); transform: translateY(-50%); }
+.tone-map .tone-label-mid { transform: translateY(calc(-100% - 2px)); }
+.tone-map .tone-label.on { font-weight: 800; }
+.tone-map .tone-neighbour { position: absolute; transform: translate(-50%, calc(-100% - 3px)); font: italic 12px/16px system-ui, sans-serif; white-space: nowrap; opacity: 0.75; pointer-events: none; }
+.tone-map .tone-neighbour::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; }
+.tone-map .tone-dot { position: absolute; box-sizing: border-box; width: 26px; height: 26px; min-width: 0; margin: 0; padding: 0; border: 3px solid #fff; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35); cursor: grab; touch-action: none; }
+.tone-map .tone-dot:active { cursor: grabbing; }
+.tone-map .tone-dot:focus-visible { outline: 3px solid var(--green, #2f7d4f); outline-offset: 3px; }
+.tone-map .tone-dot-unset { border: 2px dashed currentColor; background: transparent; color: inherit; box-shadow: none; }
+.tone-map .tone-line { position: absolute; opacity: 0.85; border-radius: 3px; pointer-events: none; }
+.tone-map .tone-line[hidden] { display: none; }
+.tone-map .tone-line-v { top: 0; bottom: 0; width: 5px; transform: translateX(-50%); }
+.tone-map .tone-line-h { left: 0; right: 0; height: 5px; transform: translateY(-50%); }
+@media (max-width: 420px) { .tone-map .tone-label { font-size: 11px; } }
