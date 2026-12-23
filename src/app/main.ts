@@ -34,13 +34,16 @@ type View =
   | { name: "aifill"; listId: string }
   | { name: "settings"; from?: View };
 
-const MODES: { id: Mode; icon: string; label: string; hint: string }[] = [
+const ALL_MODES: { id: Mode; icon: string; label: string; hint: string }[] = [
   { id: "flip", icon: "🃏", label: msg("Flip cards"), hint: msg("See the word, recall the meaning") },
   { id: "listen", icon: "🎧", label: msg("Listen &amp; spell"), hint: msg("Hear it, type it") },
   { id: "gap", icon: "✍️", label: msg("Fill the gap"), hint: msg("Complete the example") },
 ];
+/** "Fill the gap" is hidden for now: its questions can give the answer away or have no gap. Before showing it again, fix that in review(). */
+const MODES = ALL_MODES.filter((m) => m.id !== "gap");
 /** Remembered between visits, and kept when the screen redraws. */
 let reviewMode: Mode = (localStorage.getItem("parrot.mode") as Mode | null) ?? "flip";
+if (!MODES.some((m) => m.id === reviewMode)) reviewMode = "flip";
 
 const WORD_SORTS = {
   az: "A → Z",

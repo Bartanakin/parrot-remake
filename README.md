@@ -5,7 +5,7 @@ Parrot has three parts that share one data file in your Google Drive:
 | Part | Where | What it does |
 |---|---|---|
 | Firefox extension | `dist/extension` | Adds **+ Parrot** next to every meaning on Cambridge Dictionary. Saves the word, IPA, UK/US recordings, level, definition, examples, grammar and prepositions. The save form has the same fields as the card in the app: Polish, hint, context, photos, tone and similar words. If Cambridge shows a picture for the meaning, it is added to a new word unless you remove it. On your Cambridge word-list pages it adds **Import this list into Parrot**. |
-| Web app | `dist/app` | Install it on the PC and on Android. Reviews shuffled cards one by one: **Flip cards**, **Listen & spell** or **Fill the gap**. "I know it" moves a word to the learnt pile. You can edit your Polish translation on every card; Cambridge's translations show only as suggestions. |
+| Web app | `dist/app` | Install it on the PC and on Android. Reviews shuffled cards one by one: **Flip cards** or **Listen & spell**. "I know it" moves a word to the learnt pile. You can edit your Polish translation on every card; Cambridge's translations show only as suggestions. |
 | AI context | inside the web app | **✨ More context** asks Claude for extra examples, collocations, prepositions, nuance and Polish equivalents for that one meaning. The answer is saved, so it is paid for once. |
 
 Lists hold up to 200 words. When one is full, the next word starts a new list.
