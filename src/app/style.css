@@ -155,3 +155,5 @@ textarea[data-fill-answer] { width: 100%; padding: 8px 10px; border: 1px solid v
 .fill-word > p { margin: 0 0 6px; }
 .fill-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0; }
 .fill-row .tone-chip { margin-left: 0; font-size: 14px; color: var(--ink); }
+.fill-map { grid-column: 1 / -1; }
+.fill-row button.link { font-size: 14px; margin: 0 8px; }

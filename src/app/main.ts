@@ -495,7 +495,7 @@ function listView(listId: string): string {
 }
 
 /* Filling in Polish and tone with any AI: copy the words out, paste its answer back, tick what you like. */
-const freshFill = () => ({ batch: 0, all: false, answer: "", error: "", unknown: 0, suggestions: undefined as Suggestion[] | undefined });
+const freshFill = () => ({ batch: 0, all: false, answer: "", error: "", unknown: 0, suggestions: undefined as Suggestion[] | undefined, openMaps: new Set<number>() });
 let fill = freshFill();
 
 function fillWords(listId: string): { words: Word[]; batches: number; total: number } {
@@ -508,11 +508,15 @@ function fillWords(listId: string): { words: Word[]; batches: number; total: num
 function suggestionRow(s: Suggestion, i: number): string {
   const label = { polish: "🇵🇱 Polish", tone: "🎨 Tone" }[s.field];
   const old = typeof s.replaces === "string" ? s.replaces : s.replaces && toneText(s.replaces);
-  const chip = s.tone && `<span class="tone-chip"><i style="background:${toneColour(s.tone)}"></i>${esc(toneText(s.tone))}</span>`;
+  const chip =
+    s.tone &&
+    `<span class="tone-chip" data-fill-chip="${i}"><i style="background:${toneColour(s.tone)}"></i><span>${esc(toneText(s.tone))}</span></span>
+     <button class="link" data-act="fillmap" data-id="${i}" aria-expanded="${fill.openMaps.has(i)}">${fill.openMaps.has(i) ? "Close map" : "Change"}</button>`;
   return `<div class="fill-row">
     <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
     <div>${chip ?? `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}
       ${old ? `<small class="muted">Replaces yours: ${esc(old)}</small>` : ""}</div>
+    ${fill.openMaps.has(i) ? `<div class="fill-map" data-fill-map="${i}"></div>` : ""}
   </div>`;
 }
 
@@ -525,7 +529,7 @@ function fillView(listId: string): string {
     const rows = fill.suggestions.map((s, i) => ({ s, i })).filter(({ s }) => store.words[s.wordId]);
     const ticked = rows.filter(({ s }) => s.accepted).length;
     return `${header("Check the suggestions")}<main>${back}
-      <p>Untick what you don't want, and edit the text if you like. Suggestions that would replace something of yours start unticked.</p>
+      <p>Untick what you don't want, and change the translation or tone if you like. Suggestions that would replace something of yours start unticked.</p>
       ${fill.unknown ? `<p class="muted">Skipped ${fill.unknown} item(s) that don't match a word in this list.</p>` : ""}
       ${rows.length ? "" : `<p>There is nothing new in this answer.</p>`}
       ${[...new Set(rows.map(({ s }) => s.wordId))]
@@ -562,6 +566,41 @@ function fillView(listId: string): string {
     </div></main>`;
 }
 
+function updateTicked() {
+  const ticked = fill.suggestions!.filter((s) => s.accepted).length;
+  const save = app.querySelector<HTMLButtonElement>("[data-act=fillsave]")!;
+  save.textContent = `Save ${ticked} ticked`;
+  save.disabled = !ticked;
+}
+
+/** Draws the opened maps on the review screen. Moving a dot changes the suggestion and ticks it. */
+function showFillMaps() {
+  for (const slot of app.querySelectorAll<HTMLElement>("[data-fill-map]")) {
+    const i = Number(slot.dataset.fillMap);
+    const s = fill.suggestions?.[i];
+    if (!s?.tone) continue;
+    slot.append(
+      createToneMap({
+        headword: getStore().words[s.wordId]?.headword ?? "",
+        tone: s.tone,
+        onChange: (tone) => {
+          s.tone = tone;
+          s.accepted = true;
+          // Updated in place, so the dot keeps the focus for the arrow keys.
+          const chip = app.querySelector<HTMLElement>(`[data-fill-chip="${i}"]`);
+          if (chip) {
+            chip.querySelector("i")!.style.background = toneColour(tone);
+            chip.querySelector("span")!.textContent = toneText(tone);
+          }
+          const tick = app.querySelector<HTMLInputElement>(`[data-fill-tick="${i}"]`);
+          if (tick) tick.checked = true;
+          updateTicked();
+        },
+      }),
+    );
+  }
+}
+
 function fillAction(act: string, listId: string) {
   switch (act) {
     case "fillcopy": {
@@ -584,7 +623,7 @@ function fillAction(act: string, listId: string) {
     case "fillread":
       try {
         if (!fill.answer.trim()) throw new Error("Paste the AI's answer first.");
-        Object.assign(fill, readAnswer(getStore(), listId, fill.answer), { error: "" });
+        Object.assign(fill, readAnswer(getStore(), listId, fill.answer), { error: "", openMaps: new Set() });
       } catch (e) {
         fill.error = (e as Error).message;
         return render();
@@ -683,6 +722,7 @@ function render() {
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
   showPhotos();
   showTones();
+  showFillMaps();
   if (toneFocus) app.querySelector<HTMLElement>(`[data-tone-word="${CSS.escape(toneFocus)}"] .tone-dot`)?.focus({ preventScroll: true });
 }
 
@@ -776,6 +816,11 @@ app.addEventListener("click", (e) => {
     case "aifill":
       fill = freshFill();
       return go({ name: "aifill", listId: id! });
+    case "fillmap": {
+      const i = Number(id);
+      if (!fill.openMaps.delete(i)) fill.openMaps.add(i);
+      return render();
+    }
     case "fillcopy":
     case "filldownload":
     case "fillread":
@@ -899,10 +944,7 @@ app.addEventListener("input", (e) => {
   if (el.dataset.fillText) fill.suggestions![Number(el.dataset.fillText)].text = el.value;
   if (el.dataset.fillTick) {
     fill.suggestions![Number(el.dataset.fillTick)].accepted = el.checked;
-    const ticked = fill.suggestions!.filter((s) => s.accepted).length;
-    const save = app.querySelector<HTMLButtonElement>("[data-act=fillsave]")!;
-    save.textContent = `Save ${ticked} ticked`;
-    save.disabled = !ticked;
+    updateTicked();
   }
   if (el.dataset.fillAll !== undefined) {
     fill.all = el.checked;
