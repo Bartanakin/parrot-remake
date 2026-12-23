@@ -1,4 +1,5 @@
 import { DriveAuthError, deleteDriveFile, downloadPhoto, uploadPhoto } from "../shared/drive.ts";
+import { photoFileName, shrink } from "../shared/image.ts";
 import { requestToken } from "./auth.ts";
 import { commit, demo, driveToken } from "./data.ts";
 
@@ -21,24 +22,9 @@ async function withToken<T>(fn: (token: string) => Promise<T>): Promise<T> {
   }
 }
 
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
-    throw new Error(`Parrot can't read “${file.name}” as a picture. Try a JPEG or PNG photo.`);
-  });
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not prepare the photo."))), "image/jpeg", 0.82),
-  );
-}
-
 export async function addPhotos(wordId: string, files: File[]): Promise<void> {
   for (const file of files) {
-    const image = await shrink(file);
+    const image = await shrink(file, file.name);
     const at = new Date().toISOString();
     let id: string;
     if (demo) {
@@ -46,7 +32,7 @@ export async function addPhotos(wordId: string, files: File[]): Promise<void> {
       demoPhotos.set(id, URL.createObjectURL(image));
     } else {
       if (!navigator.onLine) throw new Error("You're offline. Photos are saved straight to Google Drive, so connect and try again.");
-      id = await withToken((t) => uploadPhoto(t, image, `photo-${wordId}-${Date.now()}.jpg`));
+      id = await withToken((t) => uploadPhoto(t, image, photoFileName(wordId)));
       await caches.open(CACHE).then((c) => c.put(cacheUrl(id), new Response(image))).catch(() => {});
     }
     commit({ type: "addPhoto", at, wordId, photo: { id, addedAt: at } });

@@ -58,8 +58,19 @@ function usageLabels(block: Element, def: Element): string[] {
   return unique.some((l) => l.startsWith("specialized (")) ? unique.filter((l) => l !== "specialized") : unique;
 }
 
+/** Cambridge's picture for a meaning. The big one opens when you click it on their page. */
+export interface Picture {
+  thumb: string;
+  full: string;
+}
+
+function picture(def: Element): Picture | undefined {
+  const thumb = absolute(def.querySelector(".dimg [src]")?.getAttribute("src"));
+  return thumb ? { thumb, full: thumb.replace("/images/thumb/", "/images/full/") } : undefined;
+}
+
 /** One draft per meaning (def-block) inside an entry block. */
-export function readSenses(block: Element, pageUrl: string): { el: Element; draft: WordDraft }[] {
+export function readSenses(block: Element, pageUrl: string): { el: Element; draft: WordDraft; picture?: Picture }[] {
   const headword = text(block.querySelector(".headword")) || text(block.ownerDocument.querySelector(".headword"));
   const pos = text(block.querySelector(".posgram .pos")) || undefined;
   const uk = pron(block, "uk");
@@ -79,6 +90,7 @@ export function readSenses(block: Element, pageUrl: string): { el: Element; draf
     const phrase = text(el.closest(".phrase-block")?.querySelector(".phrase-title"));
     return {
       el,
+      picture: picture(el),
       draft: {
         id,
         headword: phrase || headword,

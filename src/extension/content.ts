@@ -1,9 +1,12 @@
-import { CAMBRIDGE, entryBlocks, fetchPolish, polishFor, readAllSenses, readSenses } from "../shared/cambridge.ts";
-import { draftTone, joinContext, lookupUrl, ownCardOps, pairOps, sameEntry } from "../shared/drafts.ts";
+import { CAMBRIDGE, entryBlocks, fetchPolish, type Picture, polishFor, readAllSenses, readSenses } from "../shared/cambridge.ts";
+import { draftTone, joinContext, lookupUrl, ownCardOps, sameEntry } from "../shared/drafts.ts";
 import { isPlaced, toneText } from "../shared/tone.ts";
 import { createToneMap } from "../shared/tonemap.ts";
+import { mergeSimilar } from "../shared/similar.ts";
 import type { Op, ScratchItem, Tone, WordDraft } from "../shared/types.ts";
-import { send, type SaveResult, type Status } from "./messages.ts";
+import { el } from "./dom.ts";
+import { photoField, similarField } from "./fields.ts";
+import { type Request, send, type SaveResult, type Status } from "./messages.ts";
 
 const isEntryPage = /\/dictionary\/english\/[^/]+/.test(location.pathname);
 /** Where Cambridge sends you when it has no such entry. */
@@ -25,9 +28,10 @@ function toast(message: string, isError = false) {
   setTimeout(() => el.remove(), isError ? 8000 : 3000);
 }
 
-async function save(ops: Op[]): Promise<SaveResult> {
-  const result = await send<SaveResult>({ kind: "save", ops });
-  if (!result.ok) toast(`Saved on this computer, not yet on Google Drive: ${result.error}`, true);
+async function save(ops: Op[], photos?: Extract<Request, { kind: "save" }>["photos"]): Promise<SaveResult> {
+  const result = await send<SaveResult>({ kind: "save", ops, photos });
+  if (!result.ok) toast(`Saved on this computer, not yet on Google Drive: ${result.error}${photos?.images.length ? ". The new photos weren't saved: add them again once this works." : ""}`, true);
+  else if (result.photoError) toast(`The word is saved, but not all of its photos: ${result.photoError}`, true);
   return result;
 }
 
@@ -36,15 +40,8 @@ async function save(ops: Op[]): Promise<SaveResult> {
 let status: Status | undefined;
 const NEW_LIST = "__new__";
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const node: HTMLElementTagNameMap[K] = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
-
-/** One form for everything: which list, your Polish, your hint, your context, its tone. Enter saves (Shift+Enter: new line), Escape closes. */
-function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => void) {
+/** One form for everything on the card: list, Polish, hint, context, photos, tone and similar words. Enter saves (Shift+Enter: new line), Escape closes. */
+function openForm(button: HTMLButtonElement, draft: WordDraft, picture: Picture | undefined, onSaved: () => void) {
   document.querySelector(".parrot-form")?.remove();
   const s = status!;
   const saved = s.saved[draft.id];
@@ -101,15 +98,27 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
   // A draft's tone is saved with the card, unless you had placed the word already.
   let tone: Tone | undefined =
     d?.tone && !saved?.myTone && known.formality !== undefined && known.attitude !== undefined ? { formality: known.formality, attitude: known.attitude } : undefined;
+  const shownTone = () => tone ?? known;
   const toneNote = el("small", { textContent: isPlaced(known) ? toneText(known) : "Optional: click where it belongs" });
-  const toneMap = createToneMap({
-    headword: draft.headword,
-    tone: known,
-    onChange: (t) => {
-      tone = t;
-      toneNote.textContent = toneText(t);
-    },
-  });
+  const toneSlot = el("div");
+  // Drawn again when the similar words change, because they are on it too, numbered as in the list.
+  const drawTone = () =>
+    toneSlot.replaceChildren(
+      createToneMap({
+        headword: draft.headword,
+        tone: shownTone(),
+        neighbours: similar.value().map((x, i) => ({ text: x.word, tone: x, number: i + 1 })),
+        onChange: (t) => {
+          tone = t;
+          toneNote.textContent = toneText(t);
+        },
+      }),
+    );
+  const before = saved?.similar ?? [];
+  const similar = similarField(draft.headword, mergeSimilar(before, d?.similar ?? []), shownTone, drawTone);
+  drawTone();
+  // Cambridge's picture comes along with a new word. On a saved one it's only offered, as you may have removed it.
+  const photos = photoField(saved?.photos ?? [], picture, !saved);
 
   const saveBtn = el("button", { type: "button", className: "parrot-primary", textContent: saved ? "Save changes" : "Save to Parrot" });
   const cancel = el("button", { type: "button", className: "parrot-secondary", textContent: "Cancel" });
@@ -117,19 +126,27 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     "div",
     { className: "parrot-form" },
     el("div", { className: "parrot-title" }, el("b", { textContent: draft.headword }), ` ${draft.pos ?? ""}`),
-    ...(pair ? [el("div", { className: "parrot-from" }, `📝 Filled in from your draft “${pair.text}”.${d?.similar ? ` Similar words come along: ${d.similar.map((x) => x.word).join(", ")}.` : ""}`)] : []),
+    ...(pair ? [el("div", { className: "parrot-from" }, `📝 Filled in from your draft “${pair.text}”.`)] : []),
     el("label", { className: "parrot-row" }, "List", select),
     newRow,
     el("label", { className: "parrot-row" }, "🇵🇱 Polish", polish),
     chips,
     el("label", { className: "parrot-row" }, "💬 Hint", hint),
     el("label", { className: "parrot-row" }, "📍 Context", context),
-    el("div", { className: "parrot-row parrot-tone" }, "🎨 Tone", el("div", {}, toneMap, toneNote)),
+    el("div", { className: "parrot-row parrot-tone" }, "📷 Photos", photos.el),
+    el("div", { className: "parrot-row parrot-tone" }, "🎨 Tone", el("div", {}, toneSlot, toneNote)),
+    el("div", { className: "parrot-row parrot-tone" }, "🔀 Similar", similar.el),
     el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { textContent: "Enter saves · Shift+Enter new line · Esc closes" })),
   );
 
   const close = () => form.remove();
   const submit = async () => {
+    // A similar word typed but not added yet comes along, or shows what it still needs.
+    if (saveBtn.disabled || !similar.finish()) return;
+    saveBtn.disabled = true;
+    saveBtn.textContent = photos.busy() ? "Getting the picture…" : "Saving…";
+    const images = await photos.images();
+    saveBtn.textContent = "Saving…";
     const at = new Date().toISOString();
     const isNew = select.value === NEW_LIST;
     const listName = isNew ? newName.value.trim() || `List ${s.lists.length + 1}` : undefined;
@@ -140,19 +157,20 @@ function openForm(button: HTMLButtonElement, draft: WordDraft, onSaved: () => vo
     if (hint.value.trim() !== (saved?.myHint ?? "")) ops.push({ type: "setHint", at, wordId: draft.id, text: hint.value });
     if (context.value.trim() !== (saved?.myContext ?? "")) ops.push({ type: "setContext", at, wordId: draft.id, text: context.value });
     if (tone) ops.push({ type: "setTone", at, wordId: draft.id, tone });
-    if (pair) ops.push(...pairOps(pair, draft.id, saved?.similar ?? [], at));
-    saveBtn.disabled = true;
-    saveBtn.textContent = "Saving…";
-    const result = await save(ops);
+    if (JSON.stringify(similar.value()) !== JSON.stringify(before)) ops.push({ type: "setSimilar", at, wordId: draft.id, similar: similar.value() });
+    for (const photoId of photos.removed()) ops.push({ type: "removePhoto", at, wordId: draft.id, photoId });
+    if (pair) ops.push({ type: "removeScratch", at, id: pair.id });
+    const result = await save(ops, { wordId: draft.id, images });
     status = result.status;
     const list = status.lists.find((l) => l.id === status!.saved[draft.id]?.listId);
-    if (result.ok) toast(`Saved “${draft.headword}”${list ? ` to ${list.name} (${list.count}/200)` : ""}`);
+    if (result.ok && !result.photoError) toast(`Saved “${draft.headword}”${list ? ` to ${list.name} (${list.count}/200)` : ""}`);
     close();
     onSaved();
     if (pair) paired(pair);
   };
   saveBtn.addEventListener("click", () => void submit());
   cancel.addEventListener("click", close);
+  form.addEventListener("paste", (e) => photos.paste(e));
   form.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && (e.target as HTMLElement).tagName !== "BUTTON") {
@@ -259,7 +277,7 @@ function paired(item: ScratchItem) {
 async function addSaveButtons() {
   status = await send<Status>({ kind: "status" });
   for (const block of entryBlocks(document)) {
-    for (const { el: senseEl, draft } of readSenses(block, location.href)) {
+    for (const { el: senseEl, draft, picture } of readSenses(block, location.href)) {
       if (senseEl.querySelector(".parrot-save")) continue;
       const button = document.createElement("button");
       button.type = "button";
@@ -274,7 +292,7 @@ async function addSaveButtons() {
       mark();
       button.addEventListener("click", () => {
         if (!status) return;
-        openForm(button, draft, () => document.querySelectorAll<HTMLButtonElement>(".parrot-save").forEach((b) => b.dispatchEvent(new Event("parrot:refresh"))));
+        openForm(button, draft, picture, () => document.querySelectorAll<HTMLButtonElement>(".parrot-save").forEach((b) => b.dispatchEvent(new Event("parrot:refresh"))));
       });
       button.addEventListener("parrot:refresh", mark);
       const anchor = senseEl.querySelector(".ddef_h") ?? senseEl;

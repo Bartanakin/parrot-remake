@@ -1,8 +1,9 @@
-import { DriveAuthError, syncOps } from "../shared/drive.ts";
+import { deleteDriveFile, downloadPhoto, DriveAuthError, syncOps, uploadPhoto } from "../shared/drive.ts";
+import { fromDataUrl, photoFileName, shrink, toDataUrl } from "../shared/image.ts";
 import { similarOf } from "../shared/similar.ts";
 import { applyOps, emptyStore, scratchItems, wordsInList } from "../shared/store.ts";
 import { DRIVE_SCOPE, type Op, type Store } from "../shared/types.ts";
-import type { Request, SaveResult, Status } from "./messages.ts";
+import type { PhotoResult, Request, SaveResult, Status } from "./messages.ts";
 
 declare const __GOOGLE_CLIENT_ID__: string;
 
@@ -55,7 +56,7 @@ async function status(error?: string): Promise<Status> {
     signedIn: !!token && token.expiresAt > Date.now(),
     pending: pending.length,
     savedIds: [...new Set([...words.map((w) => w.id), ...pendingIds])],
-    saved: Object.fromEntries(words.map((w) => [w.id, { listId: w.listId, myPolish: w.myPolish, myHint: w.myHint, myContext: w.myContext, myTone: w.myTone, aiTone: w.ai?.tone, similar: similarOf(w) }])),
+    saved: Object.fromEntries(words.map((w) => [w.id, { listId: w.listId, myPolish: w.myPolish, myHint: w.myHint, myContext: w.myContext, myTone: w.myTone, aiTone: w.ai?.tone, similar: similarOf(w), photos: w.photos ?? [] }])),
     drafts: scratchItems(store).filter((i) => i.draft),
     lastListId: store.lists.some((l) => l.id === lastListId) ? lastListId : store.lists.at(-1)?.id,
     wordCount: words.length,
@@ -90,8 +91,41 @@ function flush(interactive: boolean): Promise<void> {
   return syncing;
 }
 
-async function handle(req: Request): Promise<Status | SaveResult> {
+const message = (e: unknown) => String((e as Error).message ?? e);
+
+async function withToken<T>(fn: (token: string) => Promise<T>): Promise<T> {
+  try {
+    return await fn(await getToken(false));
+  } catch (e) {
+    if (!(e instanceof DriveAuthError)) throw e;
+    await local.set({ token: undefined });
+    return fn(await getToken(false));
+  }
+}
+
+/** Uploads new pictures, then adds them to the word. Those that made it are kept if a later one fails. */
+async function savePhotos({ wordId, images }: { wordId: string; images: string[] }) {
+  try {
+    for (const image of images) {
+      const small = await shrink(fromDataUrl(image), "this picture");
+      const id = await withToken((t) => uploadPhoto(t, small, photoFileName(wordId)));
+      const at = new Date().toISOString();
+      const { pending = [] } = await local.get();
+      await local.set({ pending: [...pending, { type: "addPhoto", at, wordId, photo: { id, addedAt: at } }] });
+    }
+  } finally {
+    await flush(false);
+  }
+}
+
+async function handle(req: Request): Promise<Status | SaveResult | PhotoResult> {
   switch (req.kind) {
+    case "photo":
+      try {
+        return { url: await toDataUrl(await withToken((t) => downloadPhoto(t, req.id))) };
+      } catch {
+        return {};
+      }
     case "status":
       return status();
     case "refresh":
@@ -119,9 +153,13 @@ async function handle(req: Request): Promise<Status | SaveResult> {
       await local.set({ pending: [...pending, ...req.ops], ...(lastListId ? { lastListId } : {}) });
       try {
         await flush(true);
-        return { ok: true, status: await status() };
+        const removed = req.ops.flatMap((op) => (op.type === "removePhoto" ? [op.photoId] : []));
+        // Tidying up only: the word no longer shows these.
+        if (removed.length) void withToken(async (t) => { for (const id of removed) await deleteDriveFile(t, id); }).catch((e) => console.warn("Parrot: could not delete photo files", e));
+        const photoError = req.photos?.images.length ? await savePhotos(req.photos).then(() => undefined, message) : undefined;
+        return { ok: true, status: await status(), photoError };
       } catch (e) {
-        const error = String((e as Error).message ?? e);
+        const error = message(e);
         return { ok: false, error, status: await status(error) };
       }
     }

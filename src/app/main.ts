@@ -3,7 +3,7 @@ import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
 import { acceptedOps, BATCH, exportForAi, hasGaps, isSkipped, readAnswer, type Suggestion } from "../shared/aifill.ts";
 import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, isOwnCard, lookupUrl, ownCardOps, readDrafts, withSuggestions } from "../shared/drafts.ts";
-import { mergeSimilar, sameWord, similarOf } from "../shared/similar.ts";
+import { mergeSimilar, sameWord, similarOf, similarProblem } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone, type Neighbour } from "../shared/tonemap.ts";
 import type { ScratchItem, SimilarWord, Tone, Word, WordList } from "../shared/types.ts";
@@ -400,17 +400,7 @@ function saveSimilar() {
   const word = d.word.replace(/\s+/g, " ").trim();
   const others = similarOf(w).filter((_, i) => d.fill || i !== d.n);
   const suggested = d.fill ? fill.suggestions!.filter((s, i) => s.wordId === w.id && s.similar && i !== d.n) : [];
-  d.error = !word
-    ? "Type the word first."
-    : sameWord(word, w.headword)
-      ? "That's the same word."
-      : others.some((s) => sameWord(s.word, word))
-        ? `“${word}” is already on this card.`
-        : suggested.some((s) => sameWord(s.similar!.word, word))
-          ? `“${word}” is already suggested for this word.`
-          : !d.tone
-            ? "Click the map to show where this word belongs."
-            : undefined;
+  d.error = suggested.some((s) => sameWord(s.similar!.word, word)) ? `“${word}” is already suggested for this word.` : similarProblem(word, w.headword, others, d.tone);
   (document.activeElement as HTMLElement | null)?.blur();
   if (d.error || !d.tone) return render();
   const saved: SimilarWord = { word, note: d.note.replace(/\s+/g, " ").trim(), ...d.tone, mine: true };
