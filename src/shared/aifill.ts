@@ -1,5 +1,6 @@
 import { ATTITUDE_RANGES, clampTone, FORMALITY_RANGES, toneOf } from "./tone.ts";
 import { cleanSimilar, mergeSimilar, sameWord, similarOf } from "./similar.ts";
+import { tr } from "./i18n.ts";
 import type { AiField, Op, SimilarWord, Store, Tone, Word } from "./types.ts";
 
 /**
@@ -97,7 +98,7 @@ export function findJson(answer: string): unknown {
       // try the next one
     }
   }
-  throw new Error("Couldn't find complete JSON in this answer. It may have been cut off: ask the AI to send only the JSON array again, or use fewer words at a time.");
+  throw new Error(tr("Couldn't find complete JSON in this answer. It may have been cut off: ask the AI to send only the JSON array again, or use fewer words at a time."));
 }
 
 /** One translation only, even if the AI lists several. Phrases keep their commas: they can belong there. */

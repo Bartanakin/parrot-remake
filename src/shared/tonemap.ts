@@ -1,4 +1,5 @@
 import { ATTITUDE, clampTone, FORMALITY, isPlaced, levelCentre, levelOf, toneColour, toneText } from "./tone.ts";
+import { msg, tr } from "./i18n.ts";
 import type { Tone } from "./types.ts";
 
 /**
@@ -57,9 +58,9 @@ function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
   type Box = [x: number, y: number, w: number, h: number];
   const at = (t: Tone, w: number, h: number, dx = 0, dy = 0): Box => [(toPercent(t.formality) / 100) * W - w / 2 + dx, (toPercent(-t.attitude) / 100) * H - h / 2 + dy, w, h];
   const taken: Box[] = [at(here, 28, 28)];
-  FORMALITY.forEach((l, i) => taken.push(at({ formality: levelCentre(i), attitude: 0 }, width(l), 15, 0, 11)));
+  FORMALITY.forEach((l, i) => taken.push(at({ formality: levelCentre(i), attitude: 0 }, width(tr(l)), 15, 0, 11)));
   // "Neutral" sits above the line, the others beside their point.
-  ATTITUDE.forEach((l, i) => taken.push(at({ formality: 0, attitude: levelCentre(i) }, width(l), 15, 7 + width(l) / 2, i === 2 ? -10 : 0)));
+  ATTITUDE.forEach((l, i) => taken.push(at({ formality: 0, attitude: levelCentre(i) }, width(tr(l)), 15, 7 + width(tr(l)) / 2, i === 2 ? -10 : 0)));
   for (const n of all) if (n.number) taken.push(at(n.tone, 18, 18));
   const free = (b: Box) => b[0] >= 0 && b[0] + b[2] <= W && taken.every((t) => b[0] >= t[0] + t[2] || t[0] >= b[0] + b[2] || b[1] >= t[1] + t[3] || t[1] >= b[1] + b[3]);
   const dist = (n: Neighbour) => Math.hypot(n.tone.formality - here.formality, n.tone.attitude - here.attitude);
@@ -88,12 +89,12 @@ export function createToneMap(options: ToneMapOptions): HTMLElement {
   const map = node("div", "tone-map");
   map.append(node("div", "tone-axis tone-axis-x"), node("div", "tone-axis tone-axis-y"));
   const formality = FORMALITY.map((label, i) => {
-    const l = node("span", "tone-label tone-label-x", label);
+    const l = node("span", "tone-label tone-label-x", tr(label));
     place(l, { formality: levelCentre(i) });
     return l;
   });
   const attitude = ATTITUDE.map((label, i) => {
-    const l = node("span", `tone-label tone-label-y${i === 2 ? " tone-label-mid" : ""}`, label);
+    const l = node("span", `tone-label tone-label-y${i === 2 ? " tone-label-mid" : ""}`, tr(label));
     place(l, { attitude: levelCentre(i) });
     return l;
   });
@@ -128,9 +129,9 @@ export function createToneMap(options: ToneMapOptions): HTMLElement {
     place(dot, { formality: tone.formality ?? 0, attitude: tone.attitude ?? 0 });
     formality.forEach((l, i) => l.classList.toggle("on", f && levelOf(tone.formality!) === i));
     attitude.forEach((l, i) => l.classList.toggle("on", a && levelOf(tone.attitude!) === i));
-    const text = toneText(tone) || "not placed yet";
-    dot.setAttribute("aria-label", `${options.headword}: ${text}. Arrow keys move it.`);
-    dot.title = isPlaced(tone) ? `${text} (drag to move)` : "Drag, or click the map, to place this word";
+    const text = toneText(tone) || tr("not placed yet");
+    dot.setAttribute("aria-label", tr("{word}: {place}. Arrow keys move it.", { word: options.headword, place: text }));
+    dot.title = isPlaced(tone) ? `${text} ${tr("(drag to move)")}` : tr("Drag, or click the map, to place this word");
   };
   draw();
 
@@ -184,11 +185,11 @@ export function createToneMap(options: ToneMapOptions): HTMLElement {
 }
 
 const PLACES = [
-  ["🚫", "Better not"],
-  ["🍻", "With friends"],
-  ["👥", "With anyone"],
-  ["💼", "At work"],
-  ["⚖️", "In court"],
+  ["🚫", msg("Better not")],
+  ["🍻", msg("With friends")],
+  ["👥", msg("With anyone")],
+  ["💼", msg("At work")],
+  ["⚖️", msg("In court")],
 ];
 const FACES = ["😠", "🙁", "😐", "🙂", "🤩"];
 
@@ -200,7 +201,7 @@ export function createToneScene(headword: string, tone: Partial<Tone>): HTMLElem
   const spot = mood === 0 ? 0 : levelOf(tone.formality);
   const scene = node("div", "tone-scene");
   scene.setAttribute("role", "img");
-  scene.setAttribute("aria-label", `Where would you say it? ${PLACES[spot][1]}. ${toneText(tone)}.`);
+  scene.setAttribute("aria-label", `${tr("Where would you say it?")} ${tr(PLACES[spot][1])}. ${toneText(tone)}.`);
   const row = node("div", "tone-bubble-row");
   const bubble = node("span", "tone-bubble", `${mood === undefined ? "" : `${FACES[mood]} `}${headword}`);
   bubble.style.left = `${spot * 25}%`;
@@ -213,7 +214,7 @@ export function createToneScene(headword: string, tone: Partial<Tone>): HTMLElem
   const places = node("div", "tone-places");
   PLACES.forEach(([icon, label], i) => {
     const p = node("span", i === spot ? "on" : "");
-    p.append(node("i", "", icon), label);
+    p.append(node("i", "", icon), tr(label));
     places.append(p);
   });
   scene.append(row, places);

@@ -1,11 +1,12 @@
+import { msg, tr } from "./i18n.ts";
 import type { Tone, Word } from "./types.ts";
 
 /**
  * Where a word sits on two scales, each from -1 to 1:
  * formality (vulgar → formal) and attitude (offensive → admiring).
  */
-export const FORMALITY = ["Vulgar", "Informal", "Casual", "Standard", "Formal"] as const;
-export const ATTITUDE = ["Offensive", "Disapproving", "Neutral", "Approving", "Admiring"] as const;
+export const FORMALITY = [msg("Vulgar"), msg("Informal"), msg("Casual"), msg("Standard"), msg("Formal")];
+export const ATTITUDE = [msg("Offensive"), msg("Disapproving"), msg("Neutral"), msg("Approving"), msg("Admiring")];
 
 /** The middle of each named area: -0.8, -0.4, 0, 0.4, 0.8. */
 export const levelCentre = (i: number) => (i - 2) * 0.4;
@@ -63,8 +64,8 @@ export const isPlaced = (t: Partial<Tone>) => t.formality !== undefined || t.att
 /** "Informal · Disapproving", leaving out what isn't known. */
 export function toneText(t: Partial<Tone>): string {
   return [
-    t.formality !== undefined && FORMALITY[levelOf(t.formality)],
-    t.attitude !== undefined && ATTITUDE[levelOf(t.attitude)],
+    t.formality !== undefined && tr(FORMALITY[levelOf(t.formality)]),
+    t.attitude !== undefined && tr(ATTITUDE[levelOf(t.attitude)]),
   ]
     .filter(Boolean)
     .join(" · ");

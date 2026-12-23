@@ -1,3 +1,4 @@
+import { tr } from "../shared/i18n.ts";
 import { DRIVE_SCOPE } from "../shared/types.ts";
 
 /** Google sign-in through Google Identity Services (token in the browser, no server). */
@@ -37,7 +38,7 @@ function loadGis(): Promise<void> {
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error("Could not load Google sign-in (offline?)"));
+    s.onerror = () => reject(new Error(tr("Could not load Google sign-in (offline?)")));
     document.head.append(s);
   });
 }
@@ -70,7 +71,7 @@ async function askGoogle(prompt: "" | "consent"): Promise<string> {
   if (!CLIENT_ID) throw new Error("No Google client ID configured (see README).");
   await loadGis();
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new SignInNeededError("Google sign-in did not answer")), TOKEN_TIMEOUT);
+    const timer = setTimeout(() => reject(new SignInNeededError(tr("Google sign-in did not answer"))), TOKEN_TIMEOUT);
     // A new client each time, so that a failure always reaches this request and not an earlier one.
     const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
@@ -81,7 +82,7 @@ async function askGoogle(prompt: "" | "consent"): Promise<string> {
       },
       callback: (r) => {
         clearTimeout(timer);
-        if (!r.access_token) return reject(new SignInNeededError(r.error ?? "Google sign-in failed"));
+        if (!r.access_token) return reject(new SignInNeededError(r.error ?? tr("Google sign-in failed")));
         const expiresAt = Date.now() + ((r.expires_in ?? 3600) - 60) * 1000;
         localStorage.setItem(KEY, JSON.stringify({ value: r.access_token, expiresAt }));
         resolve(r.access_token);

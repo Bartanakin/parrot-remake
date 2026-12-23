@@ -1,4 +1,5 @@
 import { clampTone } from "./tone.ts";
+import { tr } from "./i18n.ts";
 import type { SimilarWord, Tone, Word } from "./types.ts";
 
 /** Words close in meaning to a saved one, but elsewhere on the tone map. They come from AI or from you, never from Cambridge. */
@@ -27,10 +28,10 @@ export function cleanSimilar(raw: unknown, headword: string): SimilarWord[] {
 
 /** Why a similar word you typed can't be added yet, if anything. */
 export function similarProblem(word: string, headword: string, others: SimilarWord[], tone?: Tone): string | undefined {
-  if (!word) return "Type the word first.";
-  if (sameWord(word, headword)) return "That's the same word.";
-  if (others.some((s) => sameWord(s.word, word))) return `“${word}” is already on this card.`;
-  return tone ? undefined : "Click the map to show where this word belongs.";
+  if (!word) return tr("Type the word first.");
+  if (sameWord(word, headword)) return tr("That's the same word.");
+  if (others.some((s) => sameWord(s.word, word))) return tr("“{word}” is already on this card.", { word });
+  return tone ? undefined : tr("Click the map to show where this word belongs.");
 }
 
 /** The ones you chose, or else Claude's from More context. */

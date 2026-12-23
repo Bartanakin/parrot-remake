@@ -1,3 +1,5 @@
+import { tr } from "../shared/i18n.ts";
+
 /** The Anthropic API key lives only in this browser's local storage, never in Google Drive. */
 const KEY = "parrot.anthropicKey";
 
@@ -15,8 +17,8 @@ export function cleanApiKey(raw: string): string {
 export function keyProblem(key: string): string | undefined {
   if (!key) return undefined;
   const odd = [...new Set(key.replace(/[A-Za-z0-9_-]/g, ""))];
-  if (odd.length) return `The key contains characters a key never has (${odd.map((c) => `“${c}”`).join(" ")}). Copy it again from the Claude Console.`;
-  if (!key.startsWith("sk-ant-")) return "Claude keys start with “sk-ant-”. Check you copied the whole key.";
+  if (odd.length) return tr("The key contains characters a key never has ({odd}). Copy it again from the Claude Console.", { odd: odd.map((c) => `“${c}”`).join(" ") });
+  if (!key.startsWith("sk-ant-")) return tr("Claude keys start with “sk-ant-”. Check you copied the whole key.");
   return undefined;
 }
 

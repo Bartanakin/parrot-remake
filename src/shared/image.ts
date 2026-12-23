@@ -1,9 +1,11 @@
+import { tr } from "./i18n.ts";
+
 /** Preparing photos, shared by the app and the Firefox extension. */
 
 /** Longest side 1600 px, JPEG: roughly 150–300 KB each. */
 export async function shrink(file: Blob, name = "this file"): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
-    throw new Error(`Parrot can't read “${name}” as a picture. Try a JPEG or PNG photo.`);
+    throw new Error(tr("Parrot can't read “{name}” as a picture. Try a JPEG or PNG photo.", { name }));
   });
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -12,7 +14,7 @@ export async function shrink(file: Blob, name = "this file"): Promise<Blob> {
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not prepare the photo."))), "image/jpeg", 0.82),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Could not prepare the photo.")))), "image/jpeg", 0.82),
   );
 }
 
@@ -23,7 +25,7 @@ export const toDataUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error("Could not read the picture."));
+    reader.onerror = () => reject(new Error(tr("Could not read the picture.")));
     reader.readAsDataURL(blob);
   });
 

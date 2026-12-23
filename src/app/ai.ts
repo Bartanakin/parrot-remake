@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { ATTITUDE_RANGES, FORMALITY_RANGES } from "../shared/tone.ts";
+import { tr } from "../shared/i18n.ts";
 import { cleanSimilar } from "../shared/similar.ts";
 import type { AiContext, Word } from "../shared/types.ts";
 
@@ -61,7 +62,7 @@ export class AiError extends Error {}
 
 export async function moreContext(word: Word): Promise<AiContext> {
   const apiKey = getApiKey();
-  if (!apiKey) throw new AiError("Add your Anthropic API key in Settings first.");
+  if (!apiKey) throw new AiError(tr("Add your Anthropic API key in Settings first."));
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const entry = [
     `Word: ${word.headword}${word.pos ? ` (${word.pos})` : ""}`,
@@ -84,14 +85,14 @@ export async function moreContext(word: Word): Promise<AiContext> {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
     });
-    if (response.stop_reason === "refusal") throw new AiError("Claude declined this request.");
-    if (!response.parsed_output) throw new AiError("Claude's answer was cut short. Try again.");
+    if (response.stop_reason === "refusal") throw new AiError(tr("Claude declined this request."));
+    if (!response.parsed_output) throw new AiError(tr("Claude's answer was cut short. Try again."));
     return { ...response.parsed_output, similar: cleanSimilar(response.parsed_output.similar, word.headword), generatedAt: new Date().toISOString() };
   } catch (e) {
     if (e instanceof AiError) throw e;
-    if (e instanceof Anthropic.AuthenticationError) throw new AiError("Your Anthropic API key was rejected. Check it in Settings.");
-    if (e instanceof Anthropic.RateLimitError) throw new AiError("Too many requests right now. Wait a moment and try again.");
-    if (e instanceof Anthropic.APIError) throw new AiError(`Claude API error ${e.status ?? ""}: ${e.message}`);
-    throw new AiError(`Could not reach Claude: ${(e as Error).message}`);
+    if (e instanceof Anthropic.AuthenticationError) throw new AiError(tr("Your Anthropic API key was rejected. Check it in Settings."));
+    if (e instanceof Anthropic.RateLimitError) throw new AiError(tr("Too many requests right now. Wait a moment and try again."));
+    if (e instanceof Anthropic.APIError) throw new AiError(tr("Claude API error {status}: {message}", { status: e.status ?? "", message: e.message }));
+    throw new AiError(tr("Could not reach Claude: {message}", { message: (e as Error).message }));
   }
 }

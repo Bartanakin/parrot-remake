@@ -1,4 +1,5 @@
 import { DriveAuthError, deleteDriveFile, downloadPhoto, uploadPhoto } from "../shared/drive.ts";
+import { tr } from "../shared/i18n.ts";
 import { photoFileName, shrink } from "../shared/image.ts";
 import { requestToken } from "./auth.ts";
 import { commit, demo, driveToken } from "./data.ts";
@@ -31,7 +32,7 @@ export async function addPhotos(wordId: string, files: File[]): Promise<void> {
       id = "demo-" + crypto.randomUUID();
       demoPhotos.set(id, URL.createObjectURL(image));
     } else {
-      if (!navigator.onLine) throw new Error("You're offline. Photos are saved straight to Google Drive, so connect and try again.");
+      if (!navigator.onLine) throw new Error(tr("You're offline. Photos are saved straight to Google Drive, so connect and try again."));
       id = await withToken((t) => uploadPhoto(t, image, photoFileName(wordId)));
       await caches.open(CACHE).then((c) => c.put(cacheUrl(id), new Response(image))).catch(() => {});
     }
