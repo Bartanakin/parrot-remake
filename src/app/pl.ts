@@ -138,7 +138,7 @@ export const pl: Record<string, string> = {
   "Vulgar": "Wulgarne",
   "Informal": "Potoczne",
   "Casual": "Codzienne",
-  "Standard": "Staranne",
+  "Standard": "Standardowe",
   "Formal": "Formalne",
   "Offensive": "Obraźliwe",
   "Disapproving": "Z dezaprobatą",

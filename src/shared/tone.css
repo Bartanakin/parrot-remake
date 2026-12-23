@@ -39,3 +39,5 @@
 .tone-map .tone-line-v { top: 0; bottom: 0; width: 5px; transform: translateX(-50%); }
 .tone-map .tone-line-h { left: 0; right: 0; height: 5px; transform: translateY(-50%); }
 @media (max-width: 420px) { .tone-map .tone-label { font-size: 11px; } }
+/* The Polish names are longer: on a phone, every second one goes a line lower. */
+@media (max-width: 480px) { .tone-map .tone-label-low { top: calc(50% + 18px); } }

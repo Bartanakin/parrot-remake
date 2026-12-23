@@ -1,5 +1,5 @@
 import { ATTITUDE, clampTone, FORMALITY, isPlaced, levelCentre, levelOf, toneColour, toneText } from "./tone.ts";
-import { msg, tr } from "./i18n.ts";
+import { language, msg, tr } from "./i18n.ts";
 import type { Tone } from "./types.ts";
 
 /**
@@ -46,6 +46,9 @@ function place(n: HTMLElement, t: Partial<Tone>) {
   if (t.attitude !== undefined) n.style.top = `${toPercent(-t.attitude)}%`;
 }
 
+/** The Polish names of formality are too long for one line on a phone (see tone.css). */
+const isLow = (i: number) => language() === "pl" && i % 2 === 1;
+
 /** Which words to show, and where each one's text fits without covering the others, the dot or the axis labels. */
 function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
   const here: Tone = { formality: tone.formality ?? 0, attitude: tone.attitude ?? 0 };
@@ -58,7 +61,8 @@ function layOut(tone: Partial<Tone>, all: Neighbour[]): [Neighbour, Label][] {
   type Box = [x: number, y: number, w: number, h: number];
   const at = (t: Tone, w: number, h: number, dx = 0, dy = 0): Box => [(toPercent(t.formality) / 100) * W - w / 2 + dx, (toPercent(-t.attitude) / 100) * H - h / 2 + dy, w, h];
   const taken: Box[] = [at(here, 28, 28)];
-  FORMALITY.forEach((l, i) => taken.push(at({ formality: levelCentre(i), attitude: 0 }, width(tr(l)), 15, 0, 11)));
+  // Lowered names can be on either line, so both are kept free.
+  FORMALITY.forEach((l, i) => taken.push(at({ formality: levelCentre(i), attitude: 0 }, width(tr(l)), isLow(i) ? 30 : 15, 0, isLow(i) ? 18.5 : 11)));
   // "Neutral" sits above the line, the others beside their point.
   ATTITUDE.forEach((l, i) => taken.push(at({ formality: 0, attitude: levelCentre(i) }, width(tr(l)), 15, 7 + width(tr(l)) / 2, i === 2 ? -10 : 0)));
   for (const n of all) if (n.number) taken.push(at(n.tone, 18, 18));
@@ -89,7 +93,7 @@ export function createToneMap(options: ToneMapOptions): HTMLElement {
   const map = node("div", "tone-map");
   map.append(node("div", "tone-axis tone-axis-x"), node("div", "tone-axis tone-axis-y"));
   const formality = FORMALITY.map((label, i) => {
-    const l = node("span", "tone-label tone-label-x", tr(label));
+    const l = node("span", `tone-label tone-label-x${isLow(i) ? " tone-label-low" : ""}`, tr(label));
     place(l, { formality: levelCentre(i) });
     return l;
   });
