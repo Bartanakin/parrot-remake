@@ -106,6 +106,13 @@ test("drafts reach the scratch list; words you have are reported, not added", as
   assert.equal(uploads, 1, "nothing new, so nothing uploaded");
 });
 
+test("also_known adds a word you have, but only once", async () => {
+  const args = { drafts: [{ word: "ruse", meaning: "another meaning" }], also_known: true };
+  assert.deepEqual((await call("add_drafts", args)).value.added, ["ruse"]);
+  assert.deepEqual((await call("add_drafts", args)).value.already_waiting, ["ruse"]);
+  assert.equal(Object.values(saved().scratch!).filter((s) => s.text === "ruse").length, 1);
+});
+
 test("changes sent together don't overwrite each other", async () => {
   await Promise.all(["one", "two", "three"].map((w) => call("add_drafts", { drafts: [{ word: w, meaning: "m" }] })));
   assert.equal(Object.values(saved().scratch!).filter((s) => s.draft).length, 3);

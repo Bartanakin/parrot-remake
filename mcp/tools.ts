@@ -63,7 +63,7 @@ export function parrotServer(): McpServer {
     {
       title: "Add drafts to the scratch list",
       description:
-        "Puts words the user asked to save on Parrot's scratch list, where they wait to be paired with Cambridge. Words that are already in Parrot, or already waiting, are left out and reported, unless also_known is true (for a different meaning).",
+        "Puts words the user asked to save on Parrot's scratch list, where they wait to be paired with Cambridge. Words that are already in Parrot, or already waiting there, are left out and reported. also_known adds the ones already in Parrot too (for a different meaning), but never one that is waiting.",
       inputSchema: {
         drafts: z
           .array(
@@ -89,13 +89,13 @@ export function parrotServer(): McpServer {
     async ({ drafts, also_known }) => {
       const done = await change((store) => {
         const { rows, skipped } = readDrafts(store, JSON.stringify(drafts));
-        for (const r of rows) r.accepted ||= !!also_known;
+        for (const r of rows) r.accepted ||= !!also_known && !r.waiting; // sending it again adds nothing
         const left = rows.filter((r) => !r.accepted);
         return {
           ops: draftOps(store, rows, new Date().toISOString(), randomUUID),
           added: rows.filter((r) => r.accepted).map((r) => r.text),
-          already_in_parrot: left.filter((r) => r.known.length).map((r) => ({ word: r.text, saved_meanings: r.known.map((w) => w.definition) })),
-          already_waiting: left.filter((r) => !r.known.length).map((r) => r.text),
+          already_in_parrot: left.filter((r) => !r.waiting).map((r) => ({ word: r.text, saved_meanings: r.known.map((w) => w.definition) })),
+          already_waiting: left.filter((r) => r.waiting).map((r) => r.text),
           incomplete_or_repeated: skipped,
         };
       });
