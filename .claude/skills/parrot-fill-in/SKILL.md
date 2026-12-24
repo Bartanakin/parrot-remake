@@ -7,9 +7,21 @@ description: Suggests one Polish translation, the tone (formality, attitude) and
 
 Parrot is a vocabulary app for a Polish speaker learning English. The user exports words from a list
 (**Fill in with AI** → **Download file**), you suggest values, and the user checks them in Parrot
-before anything is saved. You only write suggestions; you never touch the app or its data.
+before anything is saved.
 
-## Steps
+## With the `parrot` MCP server
+
+If its tools are available and the user names a list instead of giving you a file, no export is needed:
+
+1. `read_list` without a list shows the lists; with one, its words that lack something, 25 at a time. The keys are
+   those under "Input" below.
+2. Work out the values by the rules under "Output".
+3. Show the user a short table: word, Polish, tone in words, similar words. Mark the ones you're least sure about.
+4. Save with `fill_in` only after the user agrees, with their corrections. It leaves alone what they already have.
+
+## With an exported file
+
+Here you only write suggestions; the app saves them.
 
 1. Read the whole export. After the instructions comes `Words (N):` and a JSON array. If the user didn't
    say which file, look for the newest `parrot-*.md` in their Downloads folder and confirm it with them.

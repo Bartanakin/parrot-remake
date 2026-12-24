@@ -40,10 +40,9 @@ Values in between are fine for the two numbers. They must agree with "cambridge_
 Answer with ONLY a JSON array, one object per word, copying "id" exactly:
 [{"id": "...", "polish": "...", "formality": 0, "attitude": 0, "similar": [{"word": "...", "formality": 0, "attitude": 0, "note": "..."}]}]`;
 
-/** The text to paste into an AI chat, or to save as a file for an AI agent. Personal notes and photos stay out of it.
- * askAgain: also ask for fields where you turned a suggestion down. */
-export function exportForAi(words: Word[], askAgain = false): string {
-  const rows = words.map((w) => {
+/** What an AI gets to know about each word. Personal notes and photos stay out of it. */
+export const exportRows = (words: Word[], askAgain = false) =>
+  words.map((w) => {
     const skip = askAgain ? [] : FIELDS.filter((f) => isMissing(w, f) && hasDeclined(w, f));
     const current: Record<string, unknown> = {};
     if (w.myPolish) current.polish = w.myPolish;
@@ -53,7 +52,7 @@ export function exportForAi(words: Word[], askAgain = false): string {
       current.attitude = Number(t.attitude!.toFixed(2));
     }
     if (similarOf(w).length) current.similar = similarOf(w).map((s) => s.word);
-    return JSON.stringify({
+    return {
       id: w.id,
       word: w.headword,
       pos: w.pos,
@@ -64,8 +63,13 @@ export function exportForAi(words: Word[], askAgain = false): string {
       cambridge_polish: w.polish.length ? w.polish : undefined,
       current: Object.keys(current).length ? current : undefined,
       skip: skip.length ? skip : undefined,
-    });
+    };
   });
+
+/** The text to paste into an AI chat, or to save as a file for an AI agent.
+ * askAgain: also ask for fields where you turned a suggestion down. */
+export function exportForAi(words: Word[], askAgain = false): string {
+  const rows = exportRows(words, askAgain).map((r) => JSON.stringify(r));
   return `${INSTRUCTIONS}\n\nWords (${words.length}):\n[\n${rows.join(",\n")}\n]\n`;
 }
 

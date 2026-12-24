@@ -76,6 +76,19 @@ python -m venv .whisper
 
 In OBS: **Settings** → **Output** → **Advanced** → **Recording**, tick audio tracks 1 and 2. Then **Edit** → **Advanced Audio Properties**: Desktop Audio only on track 1, Mic/Aux only on track 2. Wear headphones, so that the microphone doesn't hear the film. The script writes the transcript to `transcripts/`, and section 7 takes over from there.
 
+### 9. MCP server: Claude reads and adds words without a browser (optional)
+
+`mcp/server.ts` runs on your computer and works on the same Google Drive file as the app. Its tools can add drafts to the scratch list, look words up, read a list, and fill in empty fields. None of them deletes or replaces anything.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in the **same project** as before: **Create client** → **Desktop app** → **Download JSON**.
+2. Save that file as `google-client.json` in a folder named `.parrot` in your user folder (`C:\Users\you\.parrot`). It stays out of this repository.
+3. Run `npm run mcp:signin` and sign in with the Google account you use in Parrot.
+4. Start Claude Code in this folder and allow the `parrot` server from `.mcp.json`.
+
+While the Google project is in **Testing**, Google ends the sign-in after 7 days; run step 3 again then. To undo it, delete the `.parrot` folder and the Desktop client in the Google Cloud console.
+
+**Don't remove Parrot from your Google account's connected apps:** Google may then delete its hidden Drive folder, with all your words.
+
 ## Development
 
 | Command | What it does |
