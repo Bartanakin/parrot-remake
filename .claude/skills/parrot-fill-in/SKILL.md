@@ -32,7 +32,7 @@ words of this batch. It has Parrot's own tone map. The file holds only code: the
 ```html
 <h2 class="sr-only">Editable suggestions for the words in Previous 11</h2>
 <div id="parrot"></div>
-<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v3/widget/table.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v4/widget/table.js"></script>
 <script>
 ParrotTable.show(document.getElementById("parrot"), "Previous 11", [
   { word: "loopy", meaning: "strange, unusual, or silly", polish: "stuknięty", formality: -0.4, attitude: -0.4,
@@ -46,7 +46,28 @@ Leave out the keys you have no value for. The button puts the user's choices in 
 your suggestions, by number, with tones as (formality, attitude). That message, once sent, is their agreement: save
 the rest as you suggested it. "no Polish" and "no tone" go in `turned_down`.
 
-After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v4`…) and use it above and in `../parrot-from-transcript/SKILL.md`.
+### In the right panel
+
+The same table can stay beside the conversation. Use the panel for more than 5 words or when the user asks for it, and
+the conversation for fewer. It is one private page, used again each time: `src/panel/index.html` with `widget/table.js`.
+
+1. Find it with `list_artifacts` of the `claude-artifacts` server, query "Parrot words to check", and take only one that
+   is the user's own. If there is none, make it with `publish_files` (`index.html` and `table.js`), then
+   `declare_capabilities` with `{"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}}`. Never put its link
+   in this repository.
+2. Read `tables/current` with `db_get`, then `set` it with `db_write` (`ifVersion` is the version you read):
+   `{"round": "a new unique text", "kind": "fill", "name": "Previous 11", "words": […]}`. `kind` is `drafts` for new words
+   from a transcript. `words` are as in the widget. A new `round` replaces the table on the user's screen, and
+   anything they haven't sent, so never write one while they are still working on the last.
+3. Show it with `show_pane` (pane "artifact"). If it isn't there, give the user the link. Ask them to press the button and
+   write "done" here.
+4. Then read `replies/current`. If its `round` isn't yours, the button wasn't pressed: say so and save nothing. Its
+   `text` is the message the widget would have put in the message box, and the same rules apply. Repeat in your reply
+   what you are going to save or leave out, then do it.
+5. To show corrected words, write `tables/current` again with a new `round`.
+
+After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v5`…) and use it above and in `../parrot-from-transcript/SKILL.md`. Then
+publish `table.js` (and `index.html`, if changed) to the panel page again.
 
 ## Input
 

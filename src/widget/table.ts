@@ -63,7 +63,7 @@ function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, c
   return { head: [head, ...known], details, before: [word.row, meaning.row, error], after: [field("context", "Context", "Where you met it").row], comment: comment.row, valid };
 }
 
-function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, isDraft: boolean): { row: HTMLElement; choice: Choice; valid(): boolean; read(): void } {
+function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, isDraft: boolean, saved?: Choice): { row: HTMLElement; choice: Choice; valid(): boolean; read(): void } {
   const choice: Choice = {
     polish: s.polish,
     tone: s.formality === undefined || s.attitude === undefined ? undefined : { formality: s.formality, attitude: s.attitude },
@@ -73,13 +73,14 @@ function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, is
   };
   const d: Draft = s;
   if (isDraft) choice.draft = { on: startsOn(d), word: d.word, meaning: d.meaning, context: d.context ?? "", comment: "" };
+  if (saved) Object.assign(choice, structuredClone(saved));
   const fields = choice.draft && draftFields(d, n, choice.draft, changed);
   let mapOpen = open;
   let adding: { word: string; note: string; tone?: Tone } | undefined;
 
   const error = el("span", { className: "pt-error" });
   const polishOn = Object.assign(tick(), { checked: choice.polishOn });
-  const polish = el("input", { type: "text", value: s.polish ?? "", maxLength: 200 });
+  const polish = el("input", { type: "text", value: choice.polish ?? "", maxLength: 200 });
   polish.dataset.shareEdit = `polish-${n}`;
   polish.setAttribute("aria-label", `Polish for ${s.word}`);
   polish.oninput = () => {
@@ -235,22 +236,32 @@ function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, is
   return { row, choice, valid, read };
 }
 
-/** Values for words that are already saved. */
-export const show = (root: HTMLElement, list: string, words: Suggested[], send: (text: string) => void) => table(root, list, words, send, false);
-/** New words from a transcript, before they go to the scratch list. */
-export const showDrafts = (root: HTMLElement, source: string, words: Draft[], send: (text: string) => void) => table(root, source, words, send, true);
+/** For the page in the right panel (src/panel), which has no message box to write in. */
+interface Options {
+  buttonText?: string;
+  /** What the user had chosen before the page was closed. */
+  saved?: Choice[];
+  onChange?(choices: Choice[]): void;
+}
 
-function table(root: HTMLElement, list: string, words: Suggested[], send: (text: string) => void, isDraft: boolean) {
+/** Values for words that are already saved. */
+export const show = (root: HTMLElement, list: string, words: Suggested[], send: (text: string) => void, options: Options = {}) => table(root, list, words, send, false, options);
+/** New words from a transcript, before they go to the scratch list. */
+export const showDrafts = (root: HTMLElement, source: string, words: Draft[], send: (text: string) => void, options: Options = {}) => table(root, source, words, send, true, options);
+
+function table(root: HTMLElement, list: string, words: Suggested[], send: (text: string) => void, isDraft: boolean, options: Options) {
   const count = el("span", { className: "pt-muted" });
   count.setAttribute("aria-live", "polite");
   const rows: ReturnType<typeof wordRow>[] = [];
   const button = el("button", { type: "button" });
   const changed = () => {
-    button.textContent = hasComments(rows.map((r) => r.choice)) ? "Ask Claude to correct them and show me again ↗" : "Put my choices in the message box ↗";
+    button.textContent = hasComments(rows.map((r) => r.choice)) ? "Ask Claude to correct them and show me again ↗" : (options.buttonText ?? "Put my choices in the message box ↗");
     const n = choicesText(list, words, rows.map((r) => r.choice)).split("\n").length - 1;
     count.textContent = n ? `${n} ${n === 1 ? "word" : "words"} changed by you` : "No changes yet";
+    options.onChange?.(rows.map((r) => r.choice));
   };
-  words.forEach((w, i) => rows.push(wordRow(w, i + 1, i === 0, changed, isDraft)));
+  const first = isDraft ? words.findIndex(startsOn) : 0; // its map is open, to show there is one
+  words.forEach((w, i) => rows.push(wordRow(w, i + 1, i === first, changed, isDraft, options.saved?.[i])));
   button.onclick = () => {
     // Text can get into a field without an input event (the chat may put it back after a reload), so read them all again.
     for (const r of rows) r.read();

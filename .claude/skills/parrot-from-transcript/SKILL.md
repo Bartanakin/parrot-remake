@@ -48,7 +48,7 @@ the words stay in the chat.
 ```html
 <h2 class="sr-only">Editable drafts of the words from my film</h2>
 <div id="parrot"></div>
-<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v3/widget/table.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v4/widget/table.js"></script>
 <script>
 ParrotTable.showDrafts(document.getElementById("parrot"), "my film", [
   { word: "give someone the slip", pos: "idiom", meaning: "to escape from someone who is following you",
@@ -66,7 +66,8 @@ the user's choices in their message box: only what differs from your drafts, by 
 attitude). That message, once sent, is their agreement, unless it has comments (step 7): the rest is as you suggested, and unticked known words stay out.
 "no Polish", "no tone" and "no context" mean leaving those keys out; their own similar words get `"mine": true`.
 
-`../parrot-fill-in/SKILL.md`, "The table", says how to publish a change to it.
+For more than 5 words, or if the user asks, show it in the right panel instead: `../parrot-fill-in/SKILL.md`, "In the
+right panel". It also says how to publish a change to the table.
 
 ## Recordings in Google Recorder
 
