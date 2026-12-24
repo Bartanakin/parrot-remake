@@ -71,7 +71,7 @@ While the Google project is in **Testing**, Google ends the sign-in after 7 days
 
 ### 7. Filling in fields with Claude (optional)
 
-In Claude Code in this folder, with the MCP server on, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the Claude desktop app: in the conversation, or in the right panel for longer lists), and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
+In Claude Code in this folder, with the MCP server on, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the right panel of the Claude desktop app), and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
 
 “Fill in my scratch list” does the same for the words you jotted down. Claude also helps you recall where you met each one, from your note, the date and what you added around then. A note of a word or two when you jot it down helps most.
 

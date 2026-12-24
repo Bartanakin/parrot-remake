@@ -14,7 +14,8 @@ so: the server starts with a new session in the Parrot folder, and `README.md`, 
 1. `read_list` without a list shows the lists. With one, it gives the words that lack something, 25 at a time.
 2. Work out values for every word yourself, meaning by meaning. Don't script the translations or copy
    `cambridge_polish` across.
-3. Show the user the values in the editable table described below. If you can't show widgets, write a plain table:
+3. Show the user the values in the right panel, as "The table" below says. If you can show no table there or in the
+   conversation, write a plain one:
    word, Polish, tone in words, similar words. Mark the few you were least sure about and say why.
 4. Save with `fill_in` only after the user agrees, with their corrections. If they reject a Polish translation or a
    tone without giving their own, name it in `turned_down`, so it isn't suggested again. Similar words they reject
@@ -40,8 +41,7 @@ Words the user jotted down themselves have no meaning yet, only a text and perha
    - Give a `clue` to help them remember: when they jotted it down, and what they added around then with its
      context. For example: "Tuesday 22 December, 21:40, ten minutes after “ruse”, from the book about the farm. The same
      book?" It is a question, not a claim. Skip words from an import, which all have the same time.
-4. Show them with `ParrotTable.showDrafts`, as in the other skill, or in the right panel with `kind` `drafts`. Use the name
-   "my jotted notes". The user can fill in the context there. A few words from them are enough: keep them as they are,
+4. Show them in the right panel, as "The table" below says, with `kind` `drafts` and the name "my jotted notes". The user can fill in the context there. A few words from them are enough: keep them as they are,
    and only put them into sentences if they ask, without adding details.
 5. Comments mean a corrected table first, as in the other skill. If a comment recalls the scene ("the uncle was
    shouting at him"), check the meaning against it again.
@@ -49,6 +49,33 @@ Words the user jotted down themselves have no meaning yet, only a text and perha
    Unticked words stay on the list as they were. `clue` isn't saved.
 
 ## The table
+
+**Always show the words in the right panel, however few there are.** Use the conversation only if the user asks for it
+there, or if the panel's tools are missing or fail; then say why.
+
+### In the right panel
+
+The table is one private page, used again each time: `src/panel/index.html` with `widget/table.js`. The tools it needs may
+have to be loaded with `ToolSearch` first: those of the `claude-artifacts` server and `show_pane`.
+
+1. Find it with `list_artifacts` of the `claude-artifacts` server, query "Parrot words to check", and take only one that
+   is the user's own. If there is none, make it with `publish_files` (`index.html` and `table.js`), then
+   `declare_capabilities` with `{"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}}`. Never put its link
+   in this repository.
+2. Read `tables/current` with `db_get`, then `set` it with `db_write` (`ifVersion` is the version you read):
+   `{"round": "a new unique text", "kind": "fill", "name": "Previous 11", "words": […]}`. `kind` is `drafts` for new words
+   from a transcript. `words` have the keys of the example below. A new `round` replaces the table on the user's screen, and
+   anything they haven't sent, so never write one while they are still working on the last.
+3. Show it with `show_pane` (pane "artifact"). That pane lists what **this** session published, so in a new session first
+   publish `widget/table.js` to the page again with `publish_files` (its `slug`, and `base_version` from `get_artifact`),
+   even though nothing changed. If the pane still doesn't show it, give the user the link. Ask them to press the button and
+   write "done" here.
+4. Then read `replies/current`. If its `round` isn't yours, the button wasn't pressed: say so and save nothing. Its
+   `text` is the message the widget would have put in the message box, and the same rules apply. Repeat in your reply
+   what you are going to save or leave out, then do it.
+5. To show corrected words, write `tables/current` again with a new `round`.
+
+### In the conversation
 
 With the `show_widget` tool (load its instructions first, as it asks), show exactly this, with the list's name and all the
 words of this batch. It has Parrot's own tone map. The file holds only code: the words stay in the chat.
@@ -70,25 +97,7 @@ Leave out the keys you have no value for. The button puts the user's choices in 
 your suggestions, by number, with tones as (formality, attitude). That message, once sent, is their agreement: save
 the rest as you suggested it. "no Polish" and "no tone" go in `turned_down`.
 
-### In the right panel
-
-The same table can stay beside the conversation. Use the panel for more than 5 words or when the user asks for it, and
-the conversation for fewer. It is one private page, used again each time: `src/panel/index.html` with `widget/table.js`.
-
-1. Find it with `list_artifacts` of the `claude-artifacts` server, query "Parrot words to check", and take only one that
-   is the user's own. If there is none, make it with `publish_files` (`index.html` and `table.js`), then
-   `declare_capabilities` with `{"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}}`. Never put its link
-   in this repository.
-2. Read `tables/current` with `db_get`, then `set` it with `db_write` (`ifVersion` is the version you read):
-   `{"round": "a new unique text", "kind": "fill", "name": "Previous 11", "words": […]}`. `kind` is `drafts` for new words
-   from a transcript. `words` are as in the widget. A new `round` replaces the table on the user's screen, and
-   anything they haven't sent, so never write one while they are still working on the last.
-3. Show it with `show_pane` (pane "artifact"). If it isn't there, give the user the link. Ask them to press the button and
-   write "done" here.
-4. Then read `replies/current`. If its `round` isn't yours, the button wasn't pressed: say so and save nothing. Its
-   `text` is the message the widget would have put in the message box, and the same rules apply. Repeat in your reply
-   what you are going to save or leave out, then do it.
-5. To show corrected words, write `tables/current` again with a new `round`.
+### Changing the table
 
 After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v6`…) and use it above and in `../parrot-from-transcript/SKILL.md`. Then
 publish `table.js` (and `index.html`, if changed) to the panel page again.
