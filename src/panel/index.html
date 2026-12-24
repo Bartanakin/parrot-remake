@@ -57,7 +57,7 @@ async function draw(db, t) {
       say("That wasn't saved. Try again, or tell Claude in the chat.");
     }
   };
-  ParrotTable[t.kind === "drafts" ? "showDrafts" : "show"](document.getElementById("table"), t.name, t.words, send, {
+  ParrotTable[{ drafts: "showDrafts", saved: "showSaved" }[t.kind] ?? "show"](document.getElementById("table"), t.name, t.words, send, {
     buttonText: "Save my choices for Claude",
     saved,
     onChange(choices) {

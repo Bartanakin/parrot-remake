@@ -84,6 +84,22 @@ export function addedAround(store: Store, item: ScratchItem): { word: string; mi
     .slice(0, 5);
 }
 
+/** A prepared word with your corrections: only the given fields change, and the ones named in clear are emptied. */
+export function correctedItem(store: Store, change: { id: string; clear?: string[] } & Record<string, unknown>): ScratchItem | undefined {
+  const item = Object.hasOwn(store.scratch ?? {}, change.id) ? store.scratch![change.id] : undefined;
+  if (!item?.draft) return undefined;
+  const { tone, placed, unsure, ...rest } = item.draft;
+  const { id: _, clear = [], ...given } = change;
+  const before = { word: item.text, ...rest, unsure: given.meaning === undefined ? unsure : undefined, ...tone };
+  const raw: Record<string, unknown> = { ...before, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) };
+  for (const field of clear) for (const key of field === "tone" ? ["formality", "attitude"] : [field]) delete raw[key];
+  const [row] = readDrafts(store, [raw]).rows;
+  if (!row) return undefined;
+  const moved = row.draft.tone && (row.draft.tone.formality !== tone?.formality || row.draft.tone.attitude !== tone?.attitude);
+  if (row.draft.tone && (moved || placed)) row.draft.placed = true;
+  return { ...item, text: row.text, draft: row.draft };
+}
+
 /** Puts the ticked ones on the scratch list. A plain note of the same word there is replaced; what you wrote in it and its date are kept. */
 export function draftOps(store: Store, rows: DraftRow[], at: string, newId: () => string): Op[] {
   return rows.flatMap((r): Op[] => {

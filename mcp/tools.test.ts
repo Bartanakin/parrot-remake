@@ -82,10 +82,10 @@ beforeEach(() => {
   file = JSON.stringify(store);
 });
 
-test("offers the five tools, none of which deletes", async () => {
+test("offers the six tools; only correcting the scratch list replaces anything", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["add_drafts", "fill_in", "find_words", "read_list", "read_scratch_list"]);
-  assert.ok(tools.every((t) => t.annotations?.readOnlyHint || t.annotations?.destructiveHint === false));
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["add_drafts", "correct_drafts", "fill_in", "find_words", "read_list", "read_scratch_list"]);
+  assert.deepEqual(tools.filter((t) => !t.annotations?.readOnlyHint && t.annotations?.destructiveHint !== false).map((t) => t.name), ["correct_drafts"]);
 });
 
 test("drafts reach the scratch list; words you have are reported, not added", async () => {
@@ -127,7 +127,20 @@ test("a jotted note is read with clues, and gives way to the draft made from it"
   const draft = left.find((s) => s.draft)!;
   assert.deepEqual([draft.note, draft.addedAt], ["the uncle", "2026-01-05T20:00:00.000Z"]);
   const again = (await call("read_scratch_list")).value;
-  assert.deepEqual([again.to_prepare, again.already_prepared], [1, ["trifle with someone"]]);
+  assert.deepEqual([again.to_prepare, again.already_prepared.map((s: { word: string }) => s.word)], [1, ["trifle with someone"]]);
+});
+
+test("a prepared word can be corrected; everything else stays", async () => {
+  const added = await call("add_drafts", {
+    drafts: [{ word: "sore", meaning: "a painful place", pos: "noun", polish: "rana", formality: 0, attitude: 0, context: "mine", unsure: "or the adjective?", jotted: "S" }],
+  });
+  const id = added.value.ids.sore;
+  const { value } = await call("correct_drafts", { words: [{ id, meaning: "a small infected place", formality: 0.4, attitude: 0, clear: ["polish"] }, { id: "A", meaning: "x" }, { id: "nope", meaning: "x" }] });
+  assert.deepEqual(value.not_changed, ["A", "nope"]);
+  assert.deepEqual(saved().scratch![id].draft, { meaning: "a small infected place", pos: "noun", tone: { formality: 0.4, attitude: 0 }, context: "mine", placed: true });
+  assert.equal(saved().words.A.definition, "meaning of ruse");
+  await call("correct_drafts", { words: [{ id, meaning: " " }] });
+  assert.equal(saved().scratch![id].draft?.meaning, "a small infected place", "a word needs a meaning");
 });
 
 test("also_known adds a word you have, but only once", async () => {

@@ -12,7 +12,7 @@ export function openEditor(item: ScratchItem, store: Store) {
   const { draft: d, text, note } = item;
   const known = Object.values(store.words).filter((w) => sameEntry(w.headword, text)).map((w) => w.definition).join(" · ");
   const word = { word: text, note, known, meaning: d?.meaning ?? "", pos: d?.pos, polish: d?.polish, context: d?.context, unsure: d?.unsure, similar: d?.similar, formality: d?.tone?.formality, attitude: d?.tone?.attitude };
-  const row = wordRow(word, 1, false, () => {}, true, undefined, {
+  const row = wordRow(word, 1, false, () => {}, "saved", undefined, {
     placeOf(name) {
       const found = Object.values(store.words).find((w) => sameWord(w.headword, name));
       const { formality, attitude } = found ? toneOf(found) : {};

@@ -41,20 +41,27 @@ Words the user jotted down themselves have no meaning yet, only a text and perha
    - Without a context, end `unsure` with a question that helps them remember: when they jotted it down, and what they
      added around then. For example: "Where was it? Tue 22 Dec, 21:40, just after “ruse” (the farm book)". Keep
      `unsure` under 200 characters. Skip words from an import, which all have the same time.
-4. **Save them at once** with `add_drafts`, with the word's id as `jotted`. Don't show the table or ask first: the user
-   wants to check them in the Cambridge form, where every field is filled in and can be changed, and nothing
-   becomes a card before they save it there. The draft takes the note's place and keeps what they wrote in it and its date.
-   Show the table (`kind` `drafts`, name "my jotted notes") only if they ask to see the words first.
-5. If `already_saved_meanings` has the meaning they jotted down, don't add the word: say that they have it, and that they
+4. **Save them at once** with `add_drafts`, with the word's id as `jotted`. Don't ask first: nothing becomes a card before
+   the user saves it in the Cambridge form. The draft takes the note's place and keeps what they wrote in it and its date.
+   If `already_saved_meanings` has the meaning they jotted down, don't add the word: say that they have it, and that they
    can remove the note. If it is clearly another meaning, add it in a separate call with `also_known`.
-6. Reply with a short list: word, meaning, Polish, and which ones to check and why. Say that they are on the
-   scratch list, ready for **Pair with Cambridge**, and that **Edit** in Parrot changes them before that. If they choose
-   another meaning on Cambridge, the Polish, tone and similar words need changing too.
+5. **Then always show the saved words in the right panel**, even a single one: "The table" below, with `kind` `saved` and the
+   name "my jotted notes". Give each word the values you saved. **Never write the values in the chat**, as a table or a list:
+   the panel is where the user reads and corrects them. In the chat, say in two or three sentences that the words are
+   saved and ready for **Pair with Cambridge**, which ones to check and why, and that they can correct them in the panel,
+   press the button and write "done".
+6. When they write "done", read the reply and save the corrections with `correct_drafts`, using the `ids` from
+   `add_drafts` and giving only what changed. For "without similar" or "my similar word", send the whole new
+   `similar` list, with `"mine": true` on theirs. "no Polish", "no tone" and "no context" go in `clear`. If there are
+   comments, correct those words too, then show all the words again with a new `round`.
+
+If `read_scratch_list` has nothing to prepare but the user wants to see or change words prepared earlier, show those from
+`already_prepared` in the same way.
 
 ## The table
 
-**Always show the words in the right panel, however few there are.** Use the conversation only if the user asks for it
-there, or if the panel's tools are missing or fail; then say why.
+**Always show the words in the right panel, however few there are.** A table written in the chat is not a
+replacement. Use the conversation only if the user asks for it there, or if the panel's tools are missing or fail; then say why.
 
 ### In the right panel
 
@@ -66,8 +73,8 @@ have to be loaded with `ToolSearch` first: those of the `claude-artifacts` serve
    `declare_capabilities` with `{"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}}`. Never put its link
    in this repository.
 2. Read `tables/current` with `db_get`, then `set` it with `db_write` (`ifVersion` is the version you read):
-   `{"round": "a new unique text", "kind": "fill", "name": "Previous 11", "words": […]}`. `kind` is `drafts` for new words
-   from a transcript. `words` have the keys of the example below. A new `round` replaces the table on the user's screen, and
+   `{"round": "a new unique text", "kind": "fill", "name": "Previous 11", "words": […]}`. `kind` is `fill` for values for cards, `drafts` for new words
+   from a transcript, and `saved` for words already put on the scratch list. `words` have the keys of the example below, and for `drafts` and `saved` also `pos` and `context`. A new `round` replaces the table on the user's screen, and
    anything they haven't sent, so never write one while they are still working on the last.
 3. Show it with `show_pane` (pane "artifact"). That pane lists what **this** session published, so in a new session first
    publish `widget/table.js` to the page again with `publish_files` (its `slug`, and `base_version` from `get_artifact`),
@@ -86,7 +93,7 @@ words of this batch. It has Parrot's own tone map. The file holds only code: the
 ```html
 <h2 class="sr-only">Editable suggestions for the words in Previous 11</h2>
 <div id="parrot"></div>
-<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v6/widget/table.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v7/widget/table.js"></script>
 <script>
 ParrotTable.show(document.getElementById("parrot"), "Previous 11", [
   { word: "loopy", meaning: "strange, unusual, or silly", polish: "stuknięty", formality: -0.4, attitude: -0.4,
@@ -102,7 +109,7 @@ the rest as you suggested it. "no Polish" and "no tone" go in `turned_down`.
 
 ### Changing the table
 
-After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v7`…) and use it above and in `../parrot-from-transcript/SKILL.md`. Then
+After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v8`…) and use it above and in `../parrot-from-transcript/SKILL.md`. Then
 publish `table.js` (and `index.html`, if changed) to the panel page again.
 
 ## Input

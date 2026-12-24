@@ -30,8 +30,11 @@ export interface InApp {
   placeOf(word: string): Tone | undefined;
 }
 
+/** fill: values for cards. drafts: new words, to tick. saved: words Claude has put on the scratch list already, so there is nothing to tick. */
+export type Kind = "fill" | "drafts" | "saved";
+
 /** The parts only a new word has: whether to add it, and what it is. */
-function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, changed: () => void, inApp: boolean, needsMeaning: () => boolean) {
+function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, changed: () => void, inApp: boolean, saved: boolean, needsMeaning: () => boolean) {
   const error = el("span", { className: "pt-error" });
   const field = (key: "word" | "meaning" | "context" | "comment" | "note" | "pos", label: string, placeholder = "") => {
     const long = key === "context";
@@ -52,8 +55,8 @@ function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, c
   const context = field("context", tr("Context"), tr("Where you met it"));
   if (s.clue) context.row.append(el("span", { className: "pt-muted pt-clue", textContent: `To jog your memory: ${s.clue}` }));
   const on = Object.assign(tick(), { checked: draft.on });
-  const head = el("p", {}, el("label", {}, on, el("b", { textContent: ` ${n}. ${s.word}` })), el("span", { className: "pt-muted", textContent: s.pos ? ` ${s.pos}` : "" }));
-  const known = s.known ? [el("p", { className: "pt-unsure", textContent: `Already in Parrot: ${s.known}. Tick it if this is another meaning.` })] : [];
+  const head = el("p", {}, el("label", {}, ...(saved ? [] : [on]), el("b", { textContent: ` ${n}. ${s.word}` })), el("span", { className: "pt-muted", textContent: s.pos ? ` ${s.pos}` : "" }));
+  const known = s.known ? [el("p", { className: "pt-unsure", textContent: `Already in Parrot: ${s.known}.${saved ? "" : " Tick it if this is another meaning."}` })] : [];
   const details = el("div", { hidden: !draft.on });
   on.onchange = () => {
     draft.on = on.checked;
@@ -73,7 +76,7 @@ function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, c
   return { head: [head, ...known], details, before: [word.row, meaning.row, error], after: [context.row], comment: comment.row, valid };
 }
 
-export function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, isDraft: boolean, saved?: Choice, app?: InApp): { row: HTMLElement; choice: Choice; valid(): boolean; read(): void } {
+export function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, kind: Kind, saved?: Choice, app?: InApp): { row: HTMLElement; choice: Choice; valid(): boolean; read(): void } {
   const choice: Choice = {
     polish: s.polish,
     tone: s.formality === undefined || s.attitude === undefined ? undefined : { formality: s.formality, attitude: s.attitude },
@@ -82,12 +85,12 @@ export function wordRow(s: Suggested, n: number, open: boolean, changed: () => v
     similar: (s.similar ?? []).map((w) => ({ ...w, on: true })),
   };
   const d: Draft = s;
-  if (isDraft) choice.draft = { on: startsOn(d), word: d.word, meaning: d.meaning, context: d.context ?? "", comment: "" };
+  if (kind !== "fill") choice.draft = { on: startsOn(d), word: d.word, meaning: d.meaning, context: d.context ?? "", comment: "" };
   if (app) Object.assign(choice.draft!, { on: true, note: d.note ?? "", pos: d.pos ?? "" });
   if (saved) Object.assign(choice, structuredClone(saved));
   // A note you jotted down may stay without a meaning, but not once you fill in anything else.
   const needsMeaning = () => !app || !!s.meaning || !!(choice.draft!.context || choice.draft!.pos || choice.polishOn || choice.toneOn || choice.similar.some((w) => w.on));
-  const fields = choice.draft && draftFields(d, n, choice.draft, changed, !!app, needsMeaning);
+  const fields = choice.draft && draftFields(d, n, choice.draft, changed, !!app, kind === "saved", needsMeaning);
   let mapOpen = open;
   /** The similar word being added, or changed (n is its place). */
   let adding: { n?: number; word: string; note: string; tone?: Tone; copied?: boolean } | undefined;

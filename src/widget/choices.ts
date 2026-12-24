@@ -57,7 +57,7 @@ function draftParts(w: Draft, d: NonNullable<Choice["draft"]>): string[] {
 export const hasComments = (choices: Choice[]) => choices.some((c) => c.draft?.comment);
 
 /** The message the user sends back: only what differs from the suggestions, one line per word. */
-export function choicesText(name: string, words: Suggested[], choices: Choice[]): string {
+export function choicesText(name: string, words: Suggested[], choices: Choice[], saved = false): string {
   const drafts = choices.some((c) => c.draft);
   const lines = words.flatMap((w, i) => {
     const c = choices[i];
@@ -82,6 +82,10 @@ export function choicesText(name: string, words: Suggested[], choices: Choice[])
     return parts.length ? [`${i + 1}. ${w.word}: ${parts.join("; ")}`] : [];
   });
   const list = lines.map((l) => `\n${l}`).join("");
+  if (saved) {
+    if (hasComments(choices)) return `Correct the words from ${name} on my Parrot scratch list using my comments, then show me the table again:${list}`;
+    return lines.length ? `Correct the words from ${name} on my Parrot scratch list:${list}` : `The words from ${name} are fine as they are. Keep them on my Parrot scratch list.`;
+  }
   if (hasComments(choices)) return `Don't add anything to Parrot yet. Correct the words from ${name} using my comments, then show me the table again:${list}`;
   const what = drafts ? `Add the words from ${name} to my Parrot scratch list` : `Save the suggestions for ${name} to Parrot`;
   return `${what}${lines.length ? ", with these changes:" : " as they are."}${list}`;

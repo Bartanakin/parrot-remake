@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { acceptedOps, BATCH, exportRows, hasGaps, isMissing, readAnswer, type Suggestion } from "../src/shared/aifill.ts";
-import { addedAround, draftOps, readDrafts, sameEntry } from "../src/shared/drafts.ts";
+import { addedAround, correctedItem, draftOps, readDrafts, sameEntry } from "../src/shared/drafts.ts";
 import { DriveAuthError, downloadStore, syncOps } from "../src/shared/drive.ts";
 import { scratchItems, wordsInList } from "../src/shared/store.ts";
 import type { Op, Store } from "../src/shared/types.ts";
 import { accessToken, forgetAccess } from "./google.ts";
 
 /**
- * The tools only add. There is deliberately none that deletes, or that replaces something the user already has.
- * One exception: a plain note on the scratch list gives way to the full draft made from it, which keeps what was written in it and its date.
+ * The tools only add. There is deliberately none that deletes, or that replaces something on the user's cards.
+ * On the scratch list, correct_drafts changes a prepared word when the user corrects it, and a plain note on the scratch list gives way to the full draft made from it, which keeps what was written in it and its date.
  */
 
 async function withToken<T>(work: (token: string) => Promise<T>): Promise<T> {
@@ -95,12 +95,57 @@ export function parrotServer(): McpServer {
         const { rows, skipped } = readDrafts(store, drafts);
         for (const r of rows) r.accepted ||= !!also_known && !r.waiting; // sending it again adds nothing
         const left = rows.filter((r) => !r.accepted);
+        const ops = draftOps(store, rows, new Date().toISOString(), randomUUID);
         return {
-          ops: draftOps(store, rows, new Date().toISOString(), randomUUID),
+          ops,
+          ids: Object.fromEntries(ops.flatMap((o) => (o.type === "addScratch" ? [[o.item.text, o.item.id]] : []))),
           added: rows.filter((r) => r.accepted).map((r) => r.text),
           already_in_parrot: left.filter((r) => !r.waiting).map((r) => ({ word: r.text, saved_meanings: r.known.map((w) => w.definition) })),
           already_waiting: left.filter((r) => r.waiting).map((r) => r.text),
           incomplete_or_repeated: skipped,
+        };
+      });
+      return answer({ ...done, ops: undefined });
+    },
+  );
+
+  server.registerTool(
+    "correct_drafts",
+    {
+      title: "Correct prepared words on the scratch list",
+      description:
+        "Changes words already prepared on the scratch list, by the id from add_drafts or read_scratch_list. Only for corrections the user asked for. Give only the fields that change; similar is the whole new list. Name fields to empty in clear. Never touches saved cards.",
+      inputSchema: {
+        words: z
+          .array(
+            z.object({
+              id: z.string(),
+              word: z.string().optional(),
+              meaning: z.string().optional(),
+              pos: z.string().optional(),
+              polish: z.string().optional(),
+              formality: scale.optional(),
+              attitude: scale.optional(),
+              similar: similar.optional(),
+              context: z.string().optional(),
+              lookup: z.array(z.string()).max(3).optional(),
+              unsure: z.string().optional(),
+              clear: z.array(z.enum(["pos", "polish", "tone", "similar", "context", "lookup", "unsure"])).optional(),
+            }),
+          )
+          .min(1)
+          .max(100),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ words }) => {
+      const done = await change((store) => {
+        const at = new Date().toISOString();
+        const items = words.map((w) => ({ id: w.id, item: correctedItem(store, w) }));
+        return {
+          ops: items.flatMap(({ item }): Op[] => (item ? [{ type: "addScratch", at, item }] : [])),
+          corrected: items.flatMap(({ item }) => (item ? [{ id: item.id, word: item.text, ...item.draft }] : [])),
+          not_changed: items.filter((i) => !i.item).map((i) => i.id), // paired or removed since, or left without a word or meaning
         };
       });
       return answer({ ...done, ops: undefined });
@@ -131,7 +176,7 @@ export function parrotServer(): McpServer {
           added_around_then: addedAround(store, s),
           already_saved_meanings: Object.values(store.words).filter((w) => sameEntry(w.headword, s.text)).map((w) => w.definition),
         })),
-        already_prepared: items.filter((s) => s.draft).map((s) => s.text),
+        already_prepared: items.flatMap(({ id, text, note, draft }) => (draft ? [{ id, word: text, note, ...draft, ...draft.tone, tone: undefined }] : [])),
       });
     },
   );

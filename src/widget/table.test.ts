@@ -41,6 +41,13 @@ test("for new words, the message also says which to leave out and what you corre
     choicesText("my film", drafts, c),
     "Add the words from my film to my Parrot scratch list, with these changes:\n1. slip: word: give someone the slip; meaning: to escape; no context\n2. ruse: add it, it's another meaning\n3. flop: leave it out",
   );
+  c[2].draft!.on = true;
+  c[1].draft!.on = false;
+  assert.equal(choicesText("my notes", drafts, c, true).split("\n")[0], "Correct the words from my notes on my Parrot scratch list:");
+  const same = [{ ...drafts[2], on: true }];
+  assert.equal(choicesText("my notes", same, [start()[2]], true), "The words from my notes are fine as they are. Keep them on my Parrot scratch list.");
+  c[2].draft!.on = false;
+  c[1].draft!.on = true;
   c[2].draft!.comment = "I meant the verb";
   assert.equal(
     choicesText("my film", drafts, c),
