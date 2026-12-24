@@ -66,7 +66,7 @@ export function parrotServer(): McpServer {
     {
       title: "Add drafts to the scratch list",
       description:
-        "Puts words the user asked to save on Parrot's scratch list, where they wait to be paired with Cambridge. Words that are already in Parrot, or already waiting there, are left out and reported. also_known adds the ones already in Parrot too (for a different meaning), but never one that is waiting.",
+        "Puts words the user asked to save on Parrot's scratch list, where they wait to be paired with Cambridge. Show the user the words first and add them once they agree. Words that are already in Parrot, or already waiting there, are left out and reported. also_known adds the ones already in Parrot too (for a different meaning), but never one that is waiting.",
       inputSchema: {
         drafts: z
           .array(
@@ -156,7 +156,7 @@ export function parrotServer(): McpServer {
     "read_scratch_list",
     {
       title: "Read the scratch list",
-      description: `The words the user jotted down and nobody has prepared yet, oldest first, ${BATCH} at a time, with clues to where they met each one: their note, when they jotted it down, and what they added in the hours around it (minutes: negative is before). Prepare them with add_drafts, passing the id as jotted.`,
+      description: `The words the user jotted down and nobody has prepared yet, oldest first, ${BATCH} at a time, with clues to where they met each one: their note, when they jotted it down, and what they added in the hours around it (minutes: negative is before). Once the user agrees to what you prepared, save it with add_drafts, passing the id as jotted.`,
       inputSchema: { offset: z.number().int().min(0).optional() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

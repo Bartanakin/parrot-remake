@@ -1,6 +1,6 @@
 ---
 name: parrot-fill-in
-description: Suggests one Polish translation, the tone (formality, attitude) and similar words for words saved in the Parrot vocabulary app, and saves them through the parrot MCP server once the user agrees. Also prepares and saves suggestions for the words the user jotted down on the scratch list, before they pair them with Cambridge, and helps them recall where they met each one. Use when the user asks to fill in, translate, prepare or suggest fields for their Parrot words, one of their lists or their scratch list.
+description: Suggests one Polish translation, the tone (formality, attitude) and similar words for words saved in the Parrot vocabulary app, and saves them through the parrot MCP server once the user agrees. Also prepares suggestions for the words the user jotted down on the scratch list, before they pair them with Cambridge, and helps them recall where they met each one. Use when the user asks to fill in, translate, prepare or suggest fields for their Parrot words, one of their lists or their scratch list.
 ---
 
 # Filling in Parrot words
@@ -8,6 +8,9 @@ description: Suggests one Polish translation, the tone (formality, attitude) and
 Parrot is a vocabulary app for a Polish speaker learning English. You suggest values for words that lack them, the
 user checks them here, and you save them with the tools of the `parrot` MCP server. If those tools aren't there, say
 so: the server starts with a new session in the Parrot folder, and `README.md`, "MCP server", says how to set it up.
+
+**One rule everywhere: nothing is saved in Parrot before the user has seen it and said yes.** Pressing the button and writing
+"done", without comments, is that yes. A request to fill something in is not.
 
 ## Steps
 
@@ -38,25 +41,24 @@ Words the user jotted down themselves have no meaning yet, only a text and perha
      Don't open Google Recorder unless the user says the word is from a recording there.
    - If the note says where it was, write `context` from the note, adding nothing to it.
    - Otherwise leave `context` out. **Never make up a scene**: a false memory is worse than none.
-   - Without a context, end `unsure` with a question that helps them remember: when they jotted it down, and what they
-     added around then. For example: "Where was it? Tue 22 Dec, 21:40, just after “ruse” (the farm book)". Keep
-     `unsure` under 200 characters. Skip words from an import, which all have the same time.
-4. **Save them at once** with `add_drafts`, with the word's id as `jotted`. Don't ask first: nothing becomes a card before
-   the user saves it in the Cambridge form. The draft takes the note's place and keeps what they wrote in it and its date.
-   If `already_saved_meanings` has the meaning they jotted down, don't add the word: say that they have it, and that they
-   can remove the note. If it is clearly another meaning, add it in a separate call with `also_known`.
-5. **Then always show the saved words in the right panel**, even a single one: "The table" below, with `kind` `saved` and the
-   name "my jotted notes". Give each word the values you saved. **Never write the values in the chat**, as a table or a list:
-   the panel is where the user reads and corrects them. In the chat, say in two or three sentences that the words are
-   saved and ready for **Pair with Cambridge**, which ones to check and why, and that they can correct them in the panel,
-   press the button and write "done".
-6. When they write "done", read the reply and save the corrections with `correct_drafts`, using the `ids` from
-   `add_drafts` and giving only what changed. For "without similar" or "my similar word", send the whole new
-   `similar` list, with `"mine": true` on theirs. "no Polish", "no tone" and "no context" go in `clear`. If there are
-   comments, correct those words too, then show all the words again with a new `round`.
+   - Give a `clue` to help them remember: when they jotted it down, and what they added around then with its context.
+     For example: "Tuesday 22 December, 21:40, ten minutes after “ruse”, from the book about the farm. The same book?"
+     It is a question, not a claim. Skip words from an import, which all have the same time.
+4. If `already_saved_meanings` has the meaning they jotted down, leave the word out: say that they have it, and that they can
+   remove the note. If it is clearly another meaning, include it with `known`.
+5. **Show the words in the right panel and wait**, even for a single one: "The table" below, with `kind` `drafts` and the name
+   "my jotted notes". **Save nothing yet.** Don't write the values in the chat, as a table or a list: the panel is where the
+   user reads and corrects them. In the chat, say in two or three sentences which ones to check and why, that
+   nothing is saved yet, and that they should press the button and write "done".
+6. When they write "done", read the reply. If it has any comment, save nothing: correct those words and show all of them
+   again with a new `round`, until a reply has no comment.
+7. Then save the ticked ones with `add_drafts`, with the word's id as `jotted`: the draft takes the note's place and keeps what
+   they wrote in it and its date. Words with `known` go in a separate call with `also_known`. Unticked ones stay on the
+   list as they were. `clue` isn't saved. Say that the words are ready for **Pair with Cambridge**.
 
-If `read_scratch_list` has nothing to prepare but the user wants to see or change words prepared earlier, show those from
-`already_prepared` in the same way.
+To change words prepared earlier, show those from `already_prepared` with `kind` `saved`. After "done", save only what
+changed with `correct_drafts`, by `id`; the comments rule is the same. For "without similar" or "my similar word", send the
+whole new `similar` list, with `"mine": true` on theirs. "no Polish", "no tone" and "no context" go in `clear`.
 
 ## The table
 
@@ -74,7 +76,7 @@ have to be loaded with `ToolSearch` first: those of the `claude-artifacts` serve
    in this repository.
 2. Read `tables/current` with `db_get`, then `set` it with `db_write` (`ifVersion` is the version you read):
    `{"round": "a new unique text", "kind": "fill", "name": "Previous 11", "words": […]}`. `kind` is `fill` for values for cards, `drafts` for new words
-   from a transcript, and `saved` for words already put on the scratch list. `words` have the keys of the example below, and for `drafts` and `saved` also `pos` and `context`. A new `round` replaces the table on the user's screen, and
+   from a transcript or jotted notes, and `saved` for words already prepared on the scratch list. `words` have the keys of the example below, and for `drafts` and `saved` also `pos` and `context`. A new `round` replaces the table on the user's screen, and
    anything they haven't sent, so never write one while they are still working on the last.
 3. Show it with `show_pane` (pane "artifact"). That pane lists what **this** session published, so in a new session first
    publish `widget/table.js` to the page again with `publish_files` (its `slug`, and `base_version` from `get_artifact`),
