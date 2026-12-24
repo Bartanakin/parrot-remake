@@ -1,6 +1,6 @@
 ---
 name: parrot-fill-in
-description: Suggests one Polish translation, the tone (formality, attitude) and similar words for words saved in the Parrot vocabulary app, and saves them through the parrot MCP server once the user agrees. Also prepares the words the user jotted down on the scratch list, before they pair them with Cambridge, and helps them recall where they met each one. Use when the user asks to fill in, translate, prepare or suggest fields for their Parrot words, one of their lists or their scratch list.
+description: Suggests one Polish translation, the tone (formality, attitude) and similar words for words saved in the Parrot vocabulary app, and saves them through the parrot MCP server once the user agrees. Also prepares and saves suggestions for the words the user jotted down on the scratch list, before they pair them with Cambridge, and helps them recall where they met each one. Use when the user asks to fill in, translate, prepare or suggest fields for their Parrot words, one of their lists or their scratch list.
 ---
 
 # Filling in Parrot words
@@ -38,15 +38,18 @@ Words the user jotted down themselves have no meaning yet, only a text and perha
      Don't open Google Recorder unless the user says the word is from a recording there.
    - If the note says where it was, write `context` from the note, adding nothing to it.
    - Otherwise leave `context` out. **Never make up a scene**: a false memory is worse than none.
-   - Give a `clue` to help them remember: when they jotted it down, and what they added around then with its
-     context. For example: "Tuesday 22 December, 21:40, ten minutes after “ruse”, from the book about the farm. The same
-     book?" It is a question, not a claim. Skip words from an import, which all have the same time.
-4. Show them in the right panel, as "The table" below says, with `kind` `drafts` and the name "my jotted notes". The user can fill in the context there. A few words from them are enough: keep them as they are,
-   and only put them into sentences if they ask, without adding details.
-5. Comments mean a corrected table first, as in the other skill. If a comment recalls the scene ("the uncle was
-   shouting at him"), check the meaning against it again.
-6. Save with `add_drafts`, with the word's id as `jotted`: the draft then takes the note's place and keeps what they wrote in it and its date.
-   Unticked words stay on the list as they were. `clue` isn't saved.
+   - Without a context, end `unsure` with a question that helps them remember: when they jotted it down, and what they
+     added around then. For example: "Where was it? Tue 22 Dec, 21:40, just after “ruse” (the farm book)". Keep
+     `unsure` under 200 characters. Skip words from an import, which all have the same time.
+4. **Save them at once** with `add_drafts`, with the word's id as `jotted`. Don't show the table or ask first: the user
+   wants to check them in the Cambridge form, where every field is filled in and can be changed, and nothing
+   becomes a card before they save it there. The draft takes the note's place and keeps what they wrote in it and its date.
+   Show the table (`kind` `drafts`, name "my jotted notes") only if they ask to see the words first.
+5. If `already_saved_meanings` has the meaning they jotted down, don't add the word: say that they have it, and that they
+   can remove the note. If it is clearly another meaning, add it in a separate call with `also_known`.
+6. Reply with a short list: word, meaning, Polish, and which ones to check and why. Say that they are on the
+   scratch list, ready for **Pair with Cambridge**, and that **Edit** in Parrot changes them before that. If they choose
+   another meaning on Cambridge, the Polish, tone and similar words need changing too.
 
 ## The table
 

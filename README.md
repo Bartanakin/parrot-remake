@@ -73,7 +73,7 @@ While the Google project is in **Testing**, Google ends the sign-in after 7 days
 
 In Claude Code in this folder, with the MCP server on, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the right panel of the Claude desktop app), and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
 
-“Fill in my scratch list” does the same for the words you jotted down. Claude also helps you recall where you met each one, from your note, the date and what you added around then. A note of a word or two when you jot it down helps most.
+“Fill in my scratch list” prepares the words you jotted down and saves the suggestions at once: you check them in the Cambridge form when you pair each word. Claude also helps you recall where you met each one, from your note, the date and what you added around then. A note of a word or two when you jot it down helps most.
 
 ### 8. Words from a transcript (optional)
 
