@@ -33,17 +33,17 @@ test("Polish texts keep the values and have three plural forms", () => {
 });
 
 test("plural forms", () => {
-  const words = (n: number) => tr("Copy {n} {n|word|words}", { n });
-  assert.deepEqual([1, 2, 0].map(words), ["Copy 1 word", "Copy 2 words", "Copy 0 words"]);
+  const changes = (n: number) => tr("{n} {n|change|changes} to sync", { n });
+  assert.deepEqual([1, 2, 0].map(changes), ["1 change to sync", "2 changes to sync", "0 changes to sync"]);
   setLanguage("pl", pl);
   assert.deepEqual(
-    [0, 1, 2, 5, 12, 21, 22, 112, 124].map((n) => words(n).replace("Kopiuj ", "")),
-    ["0 słów", "1 słowo", "2 słowa", "5 słów", "12 słów", "21 słów", "22 słowa", "112 słów", "124 słowa"],
+    [0, 1, 2, 5, 12, 21, 22, 112, 124].map((n) => changes(n).replace(" do synchronizacji", "")),
+    ["0 zmian", "1 zmiana", "2 zmiany", "5 zmian", "12 zmian", "21 zmian", "22 zmiany", "112 zmian", "124 zmiany"],
   );
 });
 
 test("a text without a translation stays English, and values are put in untouched", () => {
   setLanguage("pl", {});
-  assert.equal(tr("Copy {n} {n|word|words}", { n: 5 }), "Copy 5 words");
+  assert.equal(tr("{n} {n|change|changes} to sync", { n: 5 }), "5 changes to sync");
   assert.equal(tr("Added “{word}”", { word: "{n} $&" }), "Added “{n} $&”");
 });

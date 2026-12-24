@@ -1,4 +1,4 @@
-import { findJson, onePolish, type Suggestion } from "./aifill.ts";
+import { onePolish, type Suggestion } from "./aifill.ts";
 import { cleanSimilar, mergeSimilar, sameWord } from "./similar.ts";
 import { clampTone, toneOf } from "./tone.ts";
 import type { AiContext, Op, ScratchDraft, ScratchItem, SimilarWord, Store, Tone, Word } from "./types.ts";
@@ -34,13 +34,11 @@ export interface DraftRow {
 
 const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-/** Reads the AI's file. Words you already have start unticked: it may be the same meaning. */
-export function readDrafts(store: Store, answer: string): { rows: DraftRow[]; skipped: number } {
-  const json = findJson(answer) as Record<string, unknown> | unknown[];
-  const items = Array.isArray(json) ? json : typeof json.word === "string" ? [json] : (Object.values(json).find(Array.isArray) ?? [json]);
+/** Reads what the AI found, one object per word. Words you already have aren't accepted: it may be the same meaning. */
+export function readDrafts(store: Store, items: unknown[]): { rows: DraftRow[]; skipped: number } {
   const rows: DraftRow[] = [];
   let skipped = 0;
-  for (const item of items as unknown[]) {
+  for (const item of items) {
     const r = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
     const text = line(r.word, 100);
     const meaning = line(r.meaning, 400);
@@ -89,7 +87,7 @@ export function draftCard(rows: DraftRow[], id: string): Word | undefined {
   return r && { id, headword: r.text, pos: r.draft.pos, definition: r.draft.meaning, grammar: [], examples: [], polish: [], url: "", listId: "", addedAt: "", updatedAt: "", reviews: [] };
 }
 
-/** What can be changed in the drafts, in the form the "Check the suggestions" screen uses. Polish and tone are always there, so you can fill them in. */
+/** What can be changed in the drafts, in the form the "Edit the draft" screen uses. Polish and tone are always there, so you can fill them in. */
 export const draftSuggestions = (rows: DraftRow[]): Suggestion[] =>
   rows.flatMap(({ draft: d }, i): Suggestion[] => {
     const wordId = ROW + i;

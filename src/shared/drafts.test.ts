@@ -26,9 +26,9 @@ test("drafts wait on the scratch list, and saving the word unpaired doesn't lose
     { type: "addWord", at, word: word("w1", "trifle with someone/something") },
     { type: "addScratch", at, item: { id: "plain", text: "Give someone the slip", note: "chapter 2", addedAt: at } },
   ] as Op[]);
-  const answer = `Here:\n${JSON.stringify([slip, slip, { word: "trifle with", meaning: "to treat badly" }, { word: "no meaning" }])}`;
+  const answer = [slip, slip, { word: "trifle with", meaning: "to treat badly" }, { word: "no meaning" }, "text"];
   const { rows, skipped } = readDrafts(store, answer);
-  assert.equal(skipped, 2);
+  assert.equal(skipped, 3);
   assert.deepEqual(rows.map((r) => [r.text, r.accepted, r.known.length]), [["give someone the slip", true, 0], ["trifle with", false, 1]]);
   assert.deepEqual(rows[0].draft.lookup, ["give the slip", "slip"]);
   applyOps(store, draftOps(store, rows, at, newId));
@@ -46,7 +46,7 @@ test("drafts wait on the scratch list, and saving the word unpaired doesn't lose
 
 test("a phrase Cambridge doesn't have becomes a card from the draft, once", () => {
   const store = emptyStore();
-  applyOps(store, draftOps(store, readDrafts(store, JSON.stringify(slip)).rows, at, () => "x"));
+  applyOps(store, draftOps(store, readDrafts(store, [slip]).rows, at, () => "x"));
   const ops = ownCardOps(store.scratch!.x, at);
   applyOps(applyOps(store, ops), ops);
   assert.deepEqual(Object.keys(store.words), ["own-x"]);
@@ -57,7 +57,7 @@ test("a phrase Cambridge doesn't have becomes a card from the draft, once", () =
 
 test("suggestions go back into the drafts as you left them", () => {
   const store = emptyStore();
-  const { rows } = readDrafts(store, JSON.stringify([slip, { word: "purlin", meaning: "a roof beam" }]));
+  const { rows } = readDrafts(store, [slip, { word: "purlin", meaning: "a roof beam" }]);
   const s = draftSuggestions(rows);
   assert.deepEqual(withSuggestions(rows, s).map((r) => r.draft), rows.map((r) => r.draft)); // untouched: nothing changes
   s.find((x) => x.similar)!.accepted = false;
@@ -71,7 +71,7 @@ test("suggestions go back into the drafts as you left them", () => {
 
 test("a draft on the scratch list is corrected in place, and not brought back once it's gone", () => {
   const store = emptyStore();
-  applyOps(store, draftOps(store, readDrafts(store, JSON.stringify(slip)).rows, at, () => "x"));
+  applyOps(store, draftOps(store, readDrafts(store, [slip]).rows, at, () => "x"));
   const row = editRow(store, store.scratch!.x);
   row.draft.context = "changed";
   assert.equal(store.scratch!.x.draft?.context, slip.context);

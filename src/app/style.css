@@ -152,8 +152,7 @@ label.button.secondary { border: 1px solid var(--green); color: var(--green); }
 .tone-places .on i { opacity: 1; }
 .tone-chip { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .tone-chip i { width: 11px; height: 11px; border-radius: 50%; }
-textarea[data-fill-answer], textarea[data-draft-answer] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: 13px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
-.fill-check input, .fill-row input[type="checkbox"] { width: 18px; height: 18px; vertical-align: -3px; margin: 0 4px 0 0; accent-color: var(--green); }
+.fill-row input[type="checkbox"] { width: 18px; height: 18px; vertical-align: -3px; margin: 0 4px 0 0; accent-color: var(--green); }
 .fill-word > p { margin: 0 0 6px; }
 .fill-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0; }
 .fill-row .tone-chip { margin-left: 0; font-size: 14px; color: var(--ink); }
@@ -176,6 +175,5 @@ ul.similar button.link { margin: 0; padding: 4px 6px; }
 label.button { cursor: pointer; }
 .draft p { margin: 6px 0; }
 .draft-head { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.draft-head input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
 .draft-head input[data-draft-text] { font-weight: 700; }
 .draft textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; resize: vertical; }

@@ -28,7 +28,6 @@ export const pl: Record<string, string> = {
   "{n} {n|word|words} to review, {learnt} learnt.": "{n} {n|słowo|słowa|słów} do powtórki, nauczone: {learnt}.",
   "Shuffle all lists": "Przetasuj wszystkie listy",
   "Back to lists": "Wróć do list",
-  "Back to {name}": "Wróć do listy {name}",
   "Sign in with Google": "Zaloguj się przez Google",
   "Sign in with Google to load your words from Google Drive.": "Zaloguj się przez Google, aby wczytać słowa z Dysku Google.",
 
@@ -176,7 +175,6 @@ export const pl: Record<string, string> = {
   "(as on its own card)": "(jak na jego własnej karcie)",
   "That's the same word.": "To jest to samo słowo.",
   "“{word}” is already on this card.": "„{word}” jest już na tej karcie.",
-  "“{word}” is already suggested for this word.": "„{word}” jest już wśród propozycji dla tego słowa.",
   "AI suggestion": "propozycja AI",
   "In Parrot": "W Parrot",
   "On scratch list": "W brudnopisie",
@@ -189,38 +187,8 @@ export const pl: Record<string, string> = {
   "Save": "Zapisz",
   "Done": "Gotowe",
   "Cancel": "Anuluj",
-  "Back": "Wstecz",
 
-  // Fill in with AI
-  "Fill in with AI": "Uzupełnij z AI",
-  "1. Give the words to an AI": "1. Przekaż słowa AI",
-  "Copy the text into any AI chat, or download it as a file for an AI agent. It asks for one Polish translation, the tone and similar words. Your hints, context notes and photos are not included.":
-    "Skopiuj tekst do dowolnego czatu z AI albo pobierz go jako plik dla agenta AI. Tekst prosi o jedno polskie tłumaczenie, ton i podobne słowa. Nie zawiera Twoich podpowiedzi, notatek ani zdjęć.",
-  "Include words that are already filled in or skipped": "Dołącz słowa już uzupełnione lub pominięte",
-  "{n} {n|word is|words are} left out because you unticked the AI's suggestion.":
-    "Bez {n} {n|słowa|słów|słów}, przy których propozycja AI została odznaczona.",
-  "Words": "Słowa",
-  "of {total}": "z {total}",
-  "Copy {n} {n|word|words}": "Kopiuj {n} {n|słowo|słowa|słów}",
-  "Copied {n} {n|word|words}. Paste them into your AI chat.": "Skopiowano {n} {n|słowo|słowa|słów}. Wklej tekst do czatu z AI.",
-  "The browser didn't allow copying. Use Download file instead.": "Przeglądarka nie pozwoliła skopiować. Użyj „Pobierz plik”.",
-  "Download file": "Pobierz plik",
-  "Nothing left to ask the AI about in this list.": "Na tej liście nie ma już o co pytać AI.",
-  "2. Bring its answer back": "2. Wczytaj odpowiedź",
-  "Paste the answer, or open the file an AI agent wrote.": "Wklej odpowiedź albo otwórz plik zapisany przez agenta AI.",
-  "The AI's answer": "Odpowiedź AI",
-  "Open answer file": "Otwórz plik z odpowiedzią",
-  "Nothing is saved yet.": "Nic nie jest jeszcze zapisane.",
-  "Paste the AI's answer first.": "Najpierw wklej odpowiedź AI.",
-  "Couldn't find complete JSON in this answer. It may have been cut off: ask the AI to send only the JSON array again, or use fewer words at a time.":
-    "W tej odpowiedzi nie ma kompletnego JSON-a. Mogła zostać ucięta: poproś AI o ponowne przesłanie samej tablicy JSON albo użyj mniejszej liczby słów naraz.",
-  "Check the suggestions": "Sprawdź propozycje",
-  "Untick what you don't want, change what isn't right, and add similar words of your own if you like. Suggestions that would replace something of yours start unticked.":
-    "Odznacz to, czego nie chcesz, popraw błędy i dodaj własne podobne słowa, jeśli masz ochotę. Propozycje, które zastąpiłyby coś Twojego, są na początku odznaczone.",
-  "If you untick a Polish translation or a tone, Parrot remembers it and won't ask the AI for it again.":
-    "Jeśli odznaczysz polskie tłumaczenie lub ton, Parrot to zapamięta i nie zapyta o nie AI ponownie.",
-  "Skipped {n} {n|item that doesn't|items that don't} match a word in this list.": "Pominięto {n} {n|pozycję|pozycje|pozycji} spoza tej listy.",
-  "There is nothing new in this answer.": "W tej odpowiedzi nie ma nic nowego.",
+  // Editing a draft
   "Polish": "Polski",
   "Similar": "Podobne",
   "yours": "Twoje",
@@ -228,15 +196,8 @@ export const pl: Record<string, string> = {
   "Change {word}": "Zmień {word}",
   "Close map": "Zamknij mapę",
   "Place it": "Wybierz miejsce",
-  "Replaces yours:": "Zastąpi Twoje:",
-  "Similar words on the card now:": "Podobne słowa obecnie na karcie:",
-  "Save {n} ticked": "Zapisz zaznaczone ({n})",
-  "Skip them all": "Pomiń wszystkie",
-  "Nothing to save: tick at least one suggestion that isn't empty.": "Nie ma czego zapisać: zaznacz choć jedną niepustą propozycję.",
-  "Saved {n} {n|suggestion|suggestions}": "Zapisano {n} {n|propozycję|propozycje|propozycji}",
-  "Skipped. The AI won't be asked about these again.": "Pominięto. AI nie dostanie już pytań o te pozycje.",
 
-  // Scratch list and transcripts
+  // Scratch list
   "Scratch list": "Brudnopis",
   "Jot down a word for later": "Zanotuj słowo na później",
   "Word or phrase to look up later": "Słowo lub wyrażenie do sprawdzenia później",
@@ -253,36 +214,17 @@ export const pl: Record<string, string> = {
   "For phrases Cambridge doesn't have": "Dla wyrażeń, których nie ma w Cambridge",
   "Saved “{word}”": "Zapisano „{word}”",
   "Saved “{word}” to {list}": "Zapisano „{word}” na liście {list}",
-  "From a transcript": "Z transkrypcji",
   "Back to the scratch list": "Wróć do brudnopisu",
-  "1. Give the transcript to Claude": "1. Przekaż transkrypcję Claude",
-  "While recording, say “Parrot, save” and the word. Then ask Claude Code, in the Parrot folder, to find the words in the transcript. It uses the parrot-from-transcript skill and writes a file.":
-    "Podczas nagrywania powiedz „Parrot, save” i słowo. Potem poproś Claude Code w folderze Parrot o znalezienie słów w transkrypcji. Użyje umiejętności parrot-from-transcript i zapisze plik.",
-  "2. Open its file here": "2. Otwórz tutaj jego plik",
-  "or paste the answer": "albo wklej odpowiedź",
-  "Open file": "Otwórz plik",
-  "Use the pasted answer": "Użyj wklejonej odpowiedzi",
-  "Open the file or paste the answer first.": "Najpierw otwórz plik albo wklej odpowiedź.",
-  "Check the words": "Sprawdź słowa",
   "Edit the draft": "Edytuj szkic",
   "Change what isn't right. The word stays on your scratch list until you pair it with Cambridge.":
     "Popraw to, co się nie zgadza. Słowo zostanie w brudnopisie, dopóki nie połączysz go z Cambridge.",
-  "Untick what you don't want, correct what was misheard, and add similar words of your own if you like. The rest goes to your scratch list, to be paired with Cambridge.":
-    "Odznacz to, czego nie chcesz, popraw źle usłyszane słowa i dodaj własne podobne, jeśli masz ochotę. Reszta trafi do brudnopisu i poczeka na połączenie z Cambridge.",
-  "Skipped {n} {n|item that was|items that were} repeated or had no word or meaning.":
-    "Pominięto {n} {n|pozycję|pozycje|pozycji}: powtórzenia albo brak słowa lub znaczenia.",
-  "There are no words in this answer.": "W tej odpowiedzi nie ma słów.",
-  "Save {word}": "Zapisz {word}",
   "Check this one:": "Sprawdź to:",
-  "Already in Parrot: {meanings}. Tick it if this is another meaning, or to add this context to it.":
-    "Już w Parrot: {meanings}. Zaznacz, jeśli to inne znaczenie albo jeśli chcesz dodać ten kontekst.",
-  "Already waiting on your scratch list.": "Już czeka w brudnopisie.",
+  "Already in Parrot: {meanings}.": "Już w Parrot: {meanings}.",
   "Context": "Kontekst",
   "Where you met it": "Skąd je znasz",
   "This word isn't on the scratch list any more.": "Tego słowa nie ma już w brudnopisie.",
   "Nothing to save: the word is empty.": "Nie ma czego zapisać: słowo jest puste.",
   "Draft saved": "Szkic zapisany",
-  "{n} {n|word|words} waiting to be paired with Cambridge": "{n} {n|słowo czeka|słowa czekają|słów czeka} na połączenie z Cambridge",
 
   // Settings, sign-in and syncing
   "Settings": "Ustawienia",

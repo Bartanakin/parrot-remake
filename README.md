@@ -56,27 +56,7 @@ To use it on the phone, it needs an HTTPS address. Host the `dist/app` folder on
 
 Sign in at <https://platform.claude.com>, create an API key, and paste it in the app's **Settings** on each device where you want **More context**. A request costs about a cent.
 
-### 6. Filling in fields with an AI agent (optional)
-
-Open a list → **Fill in with AI** → copy the words or download them as a file. Paste the AI's answer (or open its answer file) in the same place, tick what you like and save. Agents that support skills can use `.claude/skills/parrot-fill-in/SKILL.md`; Claude Code finds it by itself in this folder.
-
-### 7. Words from a transcript (optional)
-
-Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) and ask an agent that supports skills to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md`. Open its file in **Scratch list** → **From a transcript**. The words wait there as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
-
-### 8. Words from films on a PC (optional)
-
-[OBS Studio](https://obsproject.com/) records the film's sound on audio track 1 and your microphone on track 2. Whisper turns both into one transcript on your own computer; the sound is not sent anywhere. It needs Python and about 1.7 GB of downloads: the program, and the speech model on the first run. To use an NVIDIA graphics card, also install `scripts\film\requirements-nvidia.txt` (1.25 GB more).
-
-```powershell
-python -m venv .whisper
-.whisper\Scripts\python -m pip install -r scripts\film\requirements.txt
-.whisper\Scripts\python scripts\film\transcribe.py "C:\path\to\recording.mp4"
-```
-
-In OBS: **Settings** → **Output** → **Advanced** → **Recording**, tick audio tracks 1 and 2. Then **Edit** → **Advanced Audio Properties**: Desktop Audio only on track 1, Mic/Aux only on track 2. Wear headphones, so that the microphone doesn't hear the film. The script writes the transcript to `transcripts/`, and section 7 takes over from there.
-
-### 9. MCP server: Claude reads and adds words without a browser (optional)
+### 6. MCP server: Claude reads and adds words without a browser (optional)
 
 `mcp/server.ts` runs on your computer and works on the same Google Drive file as the app. Its tools can add drafts to the scratch list, look words up, read a list, and fill in empty fields. None of them deletes or replaces anything.
 
@@ -88,6 +68,26 @@ In OBS: **Settings** → **Output** → **Advanced** → **Recording**, tick aud
 While the Google project is in **Testing**, Google ends the sign-in after 7 days; run step 3 again then. To undo it, delete the `.parrot` folder and the Desktop client in the Google Cloud console.
 
 **Don't remove Parrot from your Google account's connected apps:** Google may then delete its hidden Drive folder, with all your words.
+
+### 7. Filling in fields with Claude (optional)
+
+In Claude Code in this folder, with the MCP server on, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table, and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
+
+### 8. Words from a transcript (optional)
+
+Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) or name a recording in Google Recorder, and ask Claude Code in this folder to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md` and the MCP server. The words wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
+
+### 9. Words from films on a PC (optional)
+
+[OBS Studio](https://obsproject.com/) records the film's sound on audio track 1 and your microphone on track 2. Whisper turns both into one transcript on your own computer; the sound is not sent anywhere. It needs Python and about 1.7 GB of downloads: the program, and the speech model on the first run. To use an NVIDIA graphics card, also install `scripts\film\requirements-nvidia.txt` (1.25 GB more).
+
+```powershell
+python -m venv .whisper
+.whisper\Scripts\python -m pip install -r scripts\film\requirements.txt
+.whisper\Scripts\python scripts\film\transcribe.py "C:\path\to\recording.mp4"
+```
+
+In OBS: **Settings** → **Output** → **Advanced** → **Recording**, tick audio tracks 1 and 2. Then **Edit** → **Advanced Audio Properties**: Desktop Audio only on track 1, Mic/Aux only on track 2. Wear headphones, so that the microphone doesn't hear the film. The script writes the transcript to `transcripts/`, and section 8 takes over from there.
 
 ## Development
 

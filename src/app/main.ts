@@ -1,8 +1,8 @@
 import "../shared/tone.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
-import { acceptedOps, BATCH, exportForAi, hasGaps, isSkipped, readAnswer, type Suggestion } from "../shared/aifill.ts";
-import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, handMadeOps, isHandMade, isOwnCard, lookupUrl, ownCardOps, readDrafts, withSuggestions } from "../shared/drafts.ts";
+import type { Suggestion } from "../shared/aifill.ts";
+import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, handMadeOps, isHandMade, isOwnCard, lookupUrl, ownCardOps, withSuggestions } from "../shared/drafts.ts";
 import { mergeSimilar, sameWord, similarOf, similarProblem } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone } from "../shared/tonemap.ts";
@@ -31,7 +31,6 @@ type View =
   | { name: "scratch" }
   | { name: "drafts" }
   | { name: "list"; listId: string }
-  | { name: "aifill"; listId: string }
   | { name: "settings"; from?: View };
 
 const ALL_MODES: { id: Mode; icon: string; label: string; hint: string }[] = [
@@ -137,7 +136,7 @@ function returnTo(place: Place) {
   window.scrollTo(0, el ? window.scrollY + el.getBoundingClientRect().top - place.top : place.y);
 }
 
-const DEPTH: Record<View["name"], number> = { home: 0, list: 1, learnt: 1, scratch: 1, review: 1, aifill: 2, drafts: 2, settings: 3 };
+const DEPTH: Record<View["name"], number> = { home: 0, list: 1, learnt: 1, scratch: 1, review: 1, drafts: 2, settings: 3 };
 const places = new Map<string, Place>();
 const placeKey = (v: View) => `${v.name}|${"listId" in v ? v.listId : ""}`;
 
@@ -349,7 +348,7 @@ function similarSection(w: Word): string {
 interface SimilarDraft {
   wordId: string;
   n?: number;
-  /** Opened on tr("Check the suggestions"): it joins the suggestions there (n is its place among them), saved with the rest. */
+  /** Opened while editing a draft: it joins the draft's suggestions (n is its place among them), saved with the rest. */
   fill?: boolean;
   word: string;
   note: string;
@@ -359,8 +358,8 @@ interface SimilarDraft {
   error?: string;
 }
 let editing: SimilarDraft | undefined;
-/** The saved word, or the draft from a transcript that is being checked. */
-const cardOf = (id: string): Word | undefined => getStore().words[id] ?? draftCard(found.rows ?? [], id);
+/** The saved word, or the draft being edited. */
+const cardOf = (id: string): Word | undefined => getStore().words[id] ?? draftCard(found, id);
 
 function similarForm(w: Word, d: SimilarDraft): string {
   return `<form class="similar-form" data-form="similar">
@@ -415,7 +414,7 @@ function saveSimilar() {
   const word = d.word.replace(/\s+/g, " ").trim();
   const others = similarOf(w).filter((_, i) => d.fill || i !== d.n);
   const suggested = d.fill ? fill.suggestions!.filter((s, i) => s.wordId === w.id && s.similar && i !== d.n) : [];
-  d.error = suggested.some((s) => sameWord(s.similar!.word, word)) ? tr("“{word}” is already suggested for this word.", { word }) : similarProblem(word, w.headword, others, d.tone);
+  d.error = suggested.some((s) => sameWord(s.similar!.word, word)) ? tr("“{word}” is already on this card.", { word }) : similarProblem(word, w.headword, others, d.tone);
   (document.activeElement as HTMLElement | null)?.blur();
   if (d.error || !d.tone) return render();
   const saved: SimilarWord = { word, note: d.note.replace(/\s+/g, " ").trim(), ...d.tone, mine: true };
@@ -431,7 +430,7 @@ function saveSimilar() {
   commit({ type: "setSimilar", at: now(), wordId: w.id, similar });
 }
 
-/** Before saving suggestions: takes along a similar word typed but not added yet, or shows what it still needs. */
+/** Before saving a draft: takes along a similar word typed but not added yet, or shows what it still needs. */
 function finishSimilar(): boolean {
   if (editing?.fill && editing.word.trim()) {
     saveSimilar();
@@ -658,7 +657,6 @@ function listView(listId: string): string {
   return `${header(list.name)}<main>
     <p><button class="link" data-act="rename" data-id="${esc(listId)}">${tr("Rename list")}</button>
        <button class="link danger" data-act="deletelist" data-id="${esc(listId)}">${tr("Delete list")}</button></p>
-    ${words.length ? `<p><button class="secondary" data-act="aifill" data-id="${esc(listId)}">🤖 ${tr("Fill in with AI")}</button></p>` : ""}
     ${words.length > 1 ? sortMenu("word", WORD_SORTS, wordSort) : ""}
     ${handForm(words.length)}
     ${wordRows(words, false)}</main>`;
@@ -694,20 +692,12 @@ function addByHand(listId: string) {
   app.querySelector<HTMLInputElement>('[data-typed="word"]')?.focus({ preventScroll: true });
 }
 
-/* Filling in Polish and tone with any AI: copy the words out, paste its answer back, tick what you like. */
-const freshFill = () => ({ batch: 0, all: false, answer: "", error: "", unknown: 0, suggestions: undefined as Suggestion[] | undefined, openMaps: new Set<number>() });
+/* What you change while editing a draft from the scratch list: its Polish, tone and similar words, each with a tick. */
+const freshFill = () => ({ suggestions: undefined as Suggestion[] | undefined, openMaps: new Set<number>() });
 let fill = freshFill();
-
-function fillWords(listId: string): { words: Word[]; batches: number; total: number } {
-  const words = wordsInList(getStore(), listId).filter((w) => fill.all || hasGaps(w));
-  const batches = Math.max(1, Math.ceil(words.length / BATCH));
-  fill.batch = Math.min(fill.batch, batches - 1);
-  return { words: words.slice(fill.batch * BATCH, (fill.batch + 1) * BATCH), batches, total: words.length };
-}
 
 function suggestionRow(s: Suggestion, i: number): string {
   const label = { polish: `🇵🇱 ${tr("Polish")}`, tone: `🎨 ${tr("Tone")}`, similar: `🔀 ${tr("Similar")}` }[s.field];
-  const old = typeof s.replaces === "string" ? s.replaces : s.replaces && toneText(s.replaces);
   const chip =
     s.field === "tone" &&
     `<span class="tone-chip" data-fill-chip="${i}"><i style="background:${s.tone ? toneColour(s.tone) : "transparent"}"></i><span>${s.tone ? esc(toneText(s.tone)) : tr("Not placed yet")}</span></span>
@@ -723,16 +713,14 @@ function suggestionRow(s: Suggestion, i: number): string {
   }
   return `<div class="fill-row">
     <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
-    <div>${chip || `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}
-      ${old ? `<small class="muted">${tr("Replaces yours:")} ${esc(old)}</small>` : ""}</div>
+    <div>${chip || `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}</div>
     ${fill.openMaps.has(i) ? `<div class="fill-map" data-fill-map="${i}"></div>` : ""}
   </div>`;
 }
 
-/** Everything suggested for one word, with the form for adding a similar word. Shared by the AI import and the transcript words. */
+/** A draft's Polish, tone and similar words, with the form for adding another. */
 function suggestionRows(w: Word): string {
   return `${fill.suggestions!.map((s, i) => (s.wordId === w.id ? suggestionRow(s, i) : "")).join("")}
-    ${similarOf(w).length ? `<p class="muted">${tr("Similar words on the card now:")} ${similarOf(w).map((s) => esc(s.word)).join(", ")}</p>` : ""}
     ${
       editing?.fill && editing.wordId === w.id && editing.n === undefined
         ? similarForm(w, editing)
@@ -740,74 +728,7 @@ function suggestionRows(w: Word): string {
     }`;
 }
 
-function fillView(listId: string): string {
-  const store = getStore();
-  const list = store.lists.find((l) => l.id === listId);
-  if (!list) return home();
-  const back = `<p><button class="link" data-act="list" data-id="${esc(listId)}">← ${tr("Back to {name}", { name: esc(list.name) })}</button></p>`;
-  if (fill.suggestions) {
-    const ids = [...new Set(fill.suggestions.map((s) => s.wordId))].filter((id) => store.words[id]);
-    const save = saveButton();
-    return `${header(tr("Check the suggestions"))}<main>${back}
-      <p>${tr("Untick what you don't want, change what isn't right, and add similar words of your own if you like. Suggestions that would replace something of yours start unticked.")}</p>
-      <p class="muted">${tr("If you untick a Polish translation or a tone, Parrot remembers it and won't ask the AI for it again.")}</p>
-      ${fill.unknown ? `<p class="muted">${tr("Skipped {n} {n|item that doesn't|items that don't} match a word in this list.", { n: fill.unknown })}</p>` : ""}
-      ${ids.length ? "" : `<p>${tr("There is nothing new in this answer.")}</p>`}
-      ${ids
-        .map((id) => {
-          const w = store.words[id];
-          return `<section class="panel fill-word" data-tile="${esc(id)}"><p><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.definition)}</span></p>
-            ${suggestionRows(w)}</section>`;
-        })
-        .join("")}
-      <div class="actions"><button class="secondary" data-act="fillagain">${tr("Back")}</button>
-        <button data-act="fillsave" ${save.disabled ? "disabled" : ""}>${save.text}</button></div>
-    </main>`;
-  }
-  const { words, batches, total } = fillWords(listId);
-  const skipped = fill.all ? 0 : wordsInList(store, listId).filter(isSkipped).length;
-  const range = (b: number) => `${b * BATCH + 1}–${Math.min(total, (b + 1) * BATCH)}`;
-  return `${header(tr("Fill in with AI"))}<main>${back}
-    <div class="panel"><h3>${tr("1. Give the words to an AI")}</h3>
-      <p>${tr("Copy the text into any AI chat, or download it as a file for an AI agent. It asks for one Polish translation, the tone and similar words. Your hints, context notes and photos are not included.")}</p>
-      <p><label class="fill-check"><input type="checkbox" data-fill-all ${fill.all ? "checked" : ""}> ${tr("Include words that are already filled in or skipped")}</label></p>
-      ${skipped ? `<p class="muted">${tr("{n} {n|word is|words are} left out because you unticked the AI's suggestion.", { n: skipped })}</p>` : ""}
-      ${batches > 1 ? `<p><label class="sort">${tr("Words")} <select data-fill-batch>${Array.from({ length: batches }, (_, b) => `<option value="${b}" ${b === fill.batch ? "selected" : ""}>${range(b)}</option>`).join("")}</select> ${tr("of {total}", { total })}</label></p>` : ""}
-      ${
-        words.length
-          ? `<p><button data-act="fillcopy">📋 ${tr("Copy {n} {n|word|words}", { n: words.length })}</button> <button class="secondary" data-act="filldownload">⬇ ${tr("Download file")}</button></p>`
-          : `<p class="ok">${tr("Nothing left to ask the AI about in this list.")}</p>`
-      }
-    </div>
-    <div class="panel"><h3>${tr("2. Bring its answer back")}</h3>
-      <p>${tr("Paste the answer, or open the file an AI agent wrote.")}</p>
-      <textarea data-fill-answer data-keep="1" rows="6" placeholder="[{&quot;id&quot;: …" aria-label="${tr("The AI's answer")}">${esc(fill.answer)}</textarea>
-      ${fill.error ? `<p class="error-box">⚠ ${esc(fill.error)}</p>` : ""}
-      <p class="photo-buttons"><button data-act="fillread">${tr("Check the suggestions")}</button>
-        <label class="button secondary">📂 ${tr("Open answer file")}<input type="file" accept=".json,.md,.txt,application/json,text/*" data-fill-file hidden /></label>
-        <span class="muted">${tr("Nothing is saved yet.")}</span></p>
-    </div></main>`;
-}
-
-/** With nothing ticked there can still be something to remember: what you turned down. */
-function saveButton(): { text: string; disabled: boolean } {
-  if (view.name === "drafts") {
-    const count = found.rows!.filter((r) => r.accepted).length;
-    return { text: found.rows![0]?.item ? tr("Save") : tr("Save {n} ticked", { n: count }), disabled: !count };
-  }
-  const ticked = fill.suggestions!.filter((s) => s.accepted).length;
-  const nothing = !acceptedOps(getStore(), fill.suggestions!, now()).length;
-  return { text: ticked || nothing ? tr("Save {n} ticked", { n: ticked }) : tr("Skip them all"), disabled: nothing };
-}
-
-function updateTicked() {
-  const save = app.querySelector<HTMLButtonElement>("[data-act=fillsave], [data-act=draftssave]")!;
-  const { text, disabled } = saveButton();
-  save.textContent = text;
-  save.disabled = disabled;
-}
-
-/** Draws the opened maps on the review screen. Moving a dot changes the suggestion and ticks it. */
+/** Draws the opened maps while you edit a draft. Moving a dot changes the suggestion and ticks it. */
 function showFillMaps() {
   for (const slot of app.querySelectorAll<HTMLElement>("[data-fill-map]")) {
     const i = Number(slot.dataset.fillMap);
@@ -828,56 +749,9 @@ function showFillMaps() {
           }
           const tick = app.querySelector<HTMLInputElement>(`[data-fill-tick="${i}"]`);
           if (tick) tick.checked = true;
-          updateTicked();
         },
       }),
     );
-  }
-}
-
-function fillAction(act: string, listId: string) {
-  switch (act) {
-    case "fillcopy": {
-      const { words } = fillWords(listId);
-      navigator.clipboard.writeText(exportForAi(words, fill.all)).then(
-        () => toast(tr("Copied {n} {n|word|words}. Paste them into your AI chat.", { n: words.length })),
-        () => toast(tr("The browser didn't allow copying. Use Download file instead.")),
-      );
-      return;
-    }
-    case "filldownload": {
-      const name = getStore().lists.find((l) => l.id === listId)?.name ?? "words";
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([exportForAi(fillWords(listId).words, fill.all)], { type: "text/markdown" }));
-      a.download = `parrot-${name.replace(/[^\p{L}\p{N}]+/gu, "-")}${fill.batch ? `-${fill.batch + 1}` : ""}.md`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-      return;
-    }
-    case "fillread":
-      try {
-        if (!fill.answer.trim()) throw new Error(tr("Paste the AI's answer first."));
-        editing = undefined;
-        Object.assign(fill, readAnswer(getStore(), listId, fill.answer), { error: "", openMaps: new Set() });
-      } catch (e) {
-        fill.error = (e as Error).message;
-        return render();
-      }
-      return go(view);
-    case "fillagain":
-      editing = undefined;
-      fill.suggestions = undefined;
-      return go(view);
-    case "fillsave": {
-      if (!finishSimilar()) return;
-      const count = (fill.suggestions ?? []).filter((s) => s.accepted).length;
-      const ops = acceptedOps(getStore(), fill.suggestions ?? [], now());
-      if (!ops.length) return toast(tr("Nothing to save: tick at least one suggestion that isn't empty."));
-      fill = freshFill();
-      commit(...ops);
-      go({ name: "list", listId });
-      return toast(count ? tr("Saved {n} {n|suggestion|suggestions}", { n: count }) : tr("Skipped. The AI won't be asked about these again."));
-    }
   }
 }
 
@@ -906,60 +780,30 @@ function draftDetails(i: ScratchItem): string {
     ${d.context ? `<span class="muted">📍 ${esc(d.context)}</span>` : ""}`;
 }
 
-/* Words an AI found in a transcript: open its file, tick what is right, and they wait on the scratch list. */
-const freshDrafts = () => ({ answer: "", error: "", skipped: 0, rows: undefined as DraftRow[] | undefined });
-let found = freshDrafts();
+/* Editing a word Claude put on the scratch list. There is never more than one here. */
+let found: DraftRow[] = [];
 
 function draftsView(): string {
-  const back = `<p><button class="link" data-act="scratch">← ${tr("Back to the scratch list")}</button></p>`;
-  if (!found.rows) {
-    return `${header(tr("From a transcript"))}<main>${back}
-      <div class="panel"><h3>${tr("1. Give the transcript to Claude")}</h3>
-        <p>${tr("While recording, say “Parrot, save” and the word. Then ask Claude Code, in the Parrot folder, to find the words in the transcript. It uses the parrot-from-transcript skill and writes a file.")}</p></div>
-      <div class="panel"><h3>${tr("2. Open its file here")}</h3>
-        <textarea data-draft-answer data-keep="1" rows="5" placeholder="…${tr("or paste the answer")}" aria-label="${tr("The AI's answer")}">${esc(found.answer)}</textarea>
-        ${found.error ? `<p class="error-box">⚠ ${esc(found.error)}</p>` : ""}
-        <p class="photo-buttons"><label class="button">📂 ${tr("Open file")}<input type="file" accept=".json,.md,.txt,application/json,text/*" data-draft-file hidden /></label>
-          <button class="secondary" data-act="draftsread">${tr("Use the pasted answer")}</button> <span class="muted">${tr("Nothing is saved yet.")}</span></p>
-      </div></main>`;
-  }
-  const save = saveButton();
-  const again = !!found.rows[0]?.item;
-  return `${header(again ? tr("Edit the draft") : tr("Check the words"))}<main>${back}
-    <p>${again ? tr("Change what isn't right. The word stays on your scratch list until you pair it with Cambridge.") : tr("Untick what you don't want, correct what was misheard, and add similar words of your own if you like. The rest goes to your scratch list, to be paired with Cambridge.")}</p>
-    ${found.skipped ? `<p class="muted">${tr("Skipped {n} {n|item that was|items that were} repeated or had no word or meaning.", { n: found.skipped })}</p>` : ""}
-    ${found.rows.length ? "" : `<p>${tr("There are no words in this answer.")}</p>`}
-    ${found.rows
-      .map(({ text, draft: d, known, waiting, accepted }, i) => `<section class="panel fill-word draft" data-tile="draft-${i}">
-        <div class="draft-head">${again ? "" : `<input type="checkbox" data-draft-tick="${i}" ${accepted ? "checked" : ""} aria-label="${tr("Save {word}", { word: esc(text) })}" />`}
-          <input data-draft-text="${i}" data-keep="1" value="${esc(text)}" aria-label="${tr("Word or phrase")}" /></div>
+  return `${header(tr("Edit the draft"))}<main><p><button class="link" data-act="scratch">← ${tr("Back to the scratch list")}</button></p>
+    <p>${tr("Change what isn't right. The word stays on your scratch list until you pair it with Cambridge.")}</p>
+    ${found
+      .map(({ text, draft: d, known }, i) => `<section class="panel fill-word draft" data-tile="draft-${i}">
+        <div class="draft-head"><input data-draft-text="${i}" data-keep="1" value="${esc(text)}" aria-label="${tr("Word or phrase")}" /></div>
         ${d.unsure ? `<p class="warn">⚠ ${tr("Check this one:")} ${esc(d.unsure)}</p>` : ""}
-        ${known.length ? `<p class="warn">${tr("Already in Parrot: {meanings}. Tick it if this is another meaning, or to add this context to it.", { meanings: known.map((w) => esc(w.definition)).join(" · ") })}</p>` : ""}
-        ${waiting ? `<p class="warn">${tr("Already waiting on your scratch list.")}</p>` : ""}
+        ${known.length ? `<p class="warn">${tr("Already in Parrot: {meanings}.", { meanings: known.map((w) => esc(w.definition)).join(" · ") })}</p>` : ""}
         <p>${d.pos ? `<span class="muted">${esc(d.pos)} —</span> ` : ""}${esc(d.meaning)}</p>
         <label class="fill-row"><span>📍 ${tr("Context")}</span> <textarea data-draft-context="${i}" data-keep="1" rows="3" placeholder="${tr("Where you met it")}">${esc(d.context)}</textarea></label>
         ${suggestionRows(cardOf(`draft-${i}`)!)}
       </section>`)
       .join("")}
-    <div class="actions"><button class="secondary" data-act="${again ? "scratch" : "draftsagain"}">${again ? tr("Cancel") : tr("Back")}</button>
-      <button data-act="draftssave" ${save.disabled ? "disabled" : ""}>${save.text}</button></div></main>`;
+    <div class="actions"><button class="secondary" data-act="scratch">${tr("Cancel")}</button>
+      <button data-act="draftssave">${tr("Save")}</button></div></main>`;
 }
 
-function readFound() {
-  try {
-    if (!found.answer.trim()) throw new Error(tr("Open the file or paste the answer first."));
-    const { rows, skipped } = readDrafts(getStore(), found.answer);
-    checkDrafts({ ...freshDrafts(), answer: found.answer, rows, skipped });
-  } catch (e) {
-    found.error = (e as Error).message;
-    render();
-  }
-}
-
-function checkDrafts(next: typeof found) {
-  found = next;
+function editDraft(item: ScratchItem) {
+  found = [editRow(getStore(), item)];
   editing = undefined;
-  fill = { ...freshFill(), suggestions: draftSuggestions(found.rows ?? []) };
+  fill = { ...freshFill(), suggestions: draftSuggestions(found) };
   go({ name: "drafts" });
 }
 
@@ -973,7 +817,6 @@ function scratchView(): string {
       <button type="submit" class="secondary">${tr("Add")}</button>
     </form>
     ${items.length ? "" : `<p class="muted">${tr("Nothing here yet.")}</p>`}
-    <p><button class="secondary" data-act="drafts">🎙 ${tr("From a transcript")}</button></p>
     <ul class="scratch">${items
       .map(
         (i) => `<li data-tile="${esc(i.id)}"${i.draft ? ` class="is-draft"` : ""}>
@@ -1027,7 +870,6 @@ function render() {
     view.name === "home" ? home()
     : view.name === "review" ? review(view)
     : view.name === "list" ? listView(view.listId)
-    : view.name === "aifill" ? fillView(view.listId)
     : view.name === "learnt" ? learntView()
     : view.name === "scratch" ? scratchView()
     : view.name === "drafts" ? draftsView()
@@ -1131,22 +973,11 @@ app.addEventListener("click", (e) => {
   }
   const id = el.dataset.id;
   switch (el.dataset.act) {
-    case "aifill":
-      editing = undefined;
-      fill = freshFill();
-      return go({ name: "aifill", listId: id! });
     case "fillmap": {
       const i = Number(id);
       if (!fill.openMaps.delete(i)) fill.openMaps.add(i);
       return render();
     }
-    case "fillcopy":
-    case "filldownload":
-    case "fillread":
-    case "fillagain":
-    case "fillsave":
-      if (view.name === "aifill") fillAction(el.dataset.act, view.listId);
-      return;
     case "home": return go({ name: "home" });
     case "settings": return go({ name: "settings", from: view.name === "home" || view.name === "settings" ? undefined : view });
     case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
@@ -1191,24 +1022,20 @@ app.addEventListener("click", (e) => {
       return toast(tr("“{word}” is on your scratch list", { word: s.word }));
     }
     case "resettone": return commit({ type: "setTone", at: now(), wordId: id!, tone: null });
-    case "drafts": return checkDrafts(freshDrafts());
     case "editdraft": {
       const item = getStore().scratch?.[id!];
-      if (item?.draft) checkDrafts({ ...freshDrafts(), rows: [editRow(getStore(), item)] });
+      if (item?.draft) editDraft(item);
       return;
     }
-    case "draftsread": return readFound();
-    case "draftsagain": return checkDrafts({ ...freshDrafts(), answer: found.answer });
     case "draftssave": {
       if (!finishSimilar()) return;
-      const again = found.rows?.[0]?.item;
-      const ops = draftOps(getStore(), withSuggestions(found.rows ?? [], fill.suggestions ?? []), now(), () => crypto.randomUUID());
-      const count = ops.filter((op) => op.type === "addScratch").length;
-      if (!count) return toast(again && !getStore().scratch?.[again.id] ? tr("This word isn't on the scratch list any more.") : tr("Nothing to save: the word is empty."));
-      found = freshDrafts();
+      const id = found[0]?.item?.id;
+      const ops = draftOps(getStore(), withSuggestions(found, fill.suggestions ?? []), now(), () => crypto.randomUUID());
+      if (!ops.length) return toast(id && getStore().scratch?.[id] ? tr("Nothing to save: the word is empty.") : tr("This word isn't on the scratch list any more."));
+      found = [];
       commit(...ops);
       go({ name: "scratch" });
-      return toast(again ? tr("Draft saved") : tr("{n} {n|word|words} waiting to be paired with Cambridge", { n: count }));
+      return toast(tr("Draft saved"));
     }
     case "owncard": {
       const item = getStore().scratch?.[id!];
@@ -1293,22 +1120,6 @@ app.addEventListener("change", (e) => {
     const w = getStore().words[input.dataset.context];
     if (w && (w.myContext ?? "") !== input.value.trim()) commit({ type: "setContext", at: now(), wordId: w.id, text: input.value });
   }
-  if (input.dataset.fillFile !== undefined && input.files?.[0]) {
-    void input.files[0].text().then((text) => {
-      if (view.name !== "aifill") return;
-      fill.answer = text;
-      fillAction("fillread", view.listId);
-    });
-    return;
-  }
-  if (input.dataset.draftFile !== undefined && input.files?.[0]) {
-    void input.files[0].text().then((text) => {
-      if (view.name !== "drafts") return;
-      found.answer = text;
-      readFound();
-    });
-    return;
-  }
   if (input.dataset.photoFor && input.files?.length) return startPhotos(input.dataset.photoFor, [...input.files]);
   if (input.dataset.language !== undefined) {
     localStorage.setItem("parrot.language", input.value);
@@ -1337,7 +1148,7 @@ app.addEventListener("change", (e) => {
   }
 });
 
-// Keep what you type or tick on the tr("Fill in with AI") screen, so a redraw doesn't lose it.
+// Keep what you type or tick in a form, so a redraw doesn't lose it.
 app.addEventListener("input", (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset.similar) clearSimilarError();
@@ -1359,28 +1170,10 @@ app.addEventListener("input", (e) => {
   }
   if (el.dataset.typed) typed[el.dataset.typed as keyof typeof typed] = el.value;
   if (editing && el.dataset.similar === "note") editing.note = el.value;
-  if (el.dataset.draftAnswer !== undefined) found.answer = el.value;
-  if (el.dataset.draftText) found.rows![Number(el.dataset.draftText)].text = el.value;
-  if (el.dataset.draftContext) found.rows![Number(el.dataset.draftContext)].draft.context = el.value.trim() || undefined;
-  if (el.dataset.draftTick) {
-    found.rows![Number(el.dataset.draftTick)].accepted = el.checked;
-    updateTicked();
-  }
-  if (el.dataset.fillAnswer !== undefined) fill.answer = el.value;
+  if (el.dataset.draftText) found[Number(el.dataset.draftText)].text = el.value;
+  if (el.dataset.draftContext) found[Number(el.dataset.draftContext)].draft.context = el.value.trim() || undefined;
   if (el.dataset.fillText) fill.suggestions![Number(el.dataset.fillText)].text = el.value;
-  if (el.dataset.fillTick) {
-    fill.suggestions![Number(el.dataset.fillTick)].accepted = el.checked;
-    updateTicked();
-  }
-  if (el.dataset.fillAll !== undefined) {
-    fill.all = el.checked;
-    fill.batch = 0;
-    render();
-  }
-  if (el.dataset.fillBatch !== undefined) {
-    fill.batch = Number(el.value);
-    render();
-  }
+  if (el.dataset.fillTick) fill.suggestions![Number(el.dataset.fillTick)].accepted = el.checked;
 });
 
 app.addEventListener("keydown", (e) => {

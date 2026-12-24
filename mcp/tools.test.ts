@@ -138,6 +138,17 @@ test("filling in never replaces your text or what you turned down", async () => 
   assert.deepEqual(value.unknown_ids, ["nope"]);
 });
 
+test("what the user turns down is remembered, and filled in only when they ask again", async () => {
+  const { value } = await call("fill_in", { turned_down: [{ id: "A", fields: ["polish", "tone"] }, { id: "B", fields: ["polish"] }] });
+  assert.deepEqual(value.will_not_be_suggested_again, ["ruse: polish", "ruse: tone"]); // B has its Polish already
+  assert.deepEqual(saved().words.A.declined, ["polish", "tone"]);
+  const words = [{ id: "A", polish: "podstęp" }];
+  assert.deepEqual((await call("fill_in", { words })).value.left_as_it_was, ["ruse: polish"]);
+  assert.deepEqual((await call("fill_in", { words, asked_again: true })).value.saved, ["ruse: polish"]);
+  assert.equal(saved().words.A.myPolish, "podstęp");
+  assert.deepEqual(saved().words.A.declined, ["tone"]);
+});
+
 test("reads lists and finds words without saving anything", async () => {
   const lists = (await call("read_list")).value;
   assert.deepEqual(lists.lists[0], { id: "list-1", name: "Current", words: 2, to_fill_in: 2 });

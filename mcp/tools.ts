@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { acceptedOps, BATCH, exportRows, hasGaps, readAnswer, type Suggestion } from "../src/shared/aifill.ts";
+import { acceptedOps, BATCH, exportRows, hasGaps, isMissing, readAnswer, type Suggestion } from "../src/shared/aifill.ts";
 import { draftOps, readDrafts, sameEntry } from "../src/shared/drafts.ts";
 import { DriveAuthError, downloadStore, syncOps } from "../src/shared/drive.ts";
 import { scratchItems, wordsInList } from "../src/shared/store.ts";
@@ -88,7 +88,7 @@ export function parrotServer(): McpServer {
     },
     async ({ drafts, also_known }) => {
       const done = await change((store) => {
-        const { rows, skipped } = readDrafts(store, JSON.stringify(drafts));
+        const { rows, skipped } = readDrafts(store, drafts);
         for (const r of rows) r.accepted ||= !!also_known && !r.waiting; // sending it again adds nothing
         const left = rows.filter((r) => !r.accepted);
         return {
@@ -162,27 +162,34 @@ export function parrotServer(): McpServer {
     {
       title: "Fill in Polish, tone and similar words",
       description:
-        "Saves values for saved words, by the id from read_list or find_words. Fills in empty fields only: what the user already has, or turned down before, is left as it is and reported. Similar words are added to the ones already there. Show the user the values first and save them once they agree.",
+        "Saves values for saved words, by the id from read_list or find_words. Fills in empty fields only: what the user already has, or turned down before, is left as it is and reported. Similar words are added to the ones already there. Show the user the values first and save them once they agree. If they turn a Polish translation or a tone down without giving their own, name it in turned_down: Parrot remembers it and it isn't suggested again.",
       inputSchema: {
         words: z
           .array(z.object({ id: z.string(), polish: z.string().optional(), formality: scale.optional(), attitude: scale.optional(), similar: similar.optional() }))
-          .min(1)
-          .max(100),
+          .max(100)
+          .default([]),
+        turned_down: z.array(z.object({ id: z.string(), fields: z.array(z.enum(["polish", "tone"])).min(1) })).max(100).default([]),
+        asked_again: z.boolean().optional().describe("Also fill in fields turned down before, because the user now asks for them"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ words }) => {
+    async ({ words, turned_down, asked_again }) => {
       const done = await change((store) => {
-        const lists = new Set(words.flatMap((w) => (Object.hasOwn(store.words, w.id) ? [store.words[w.id].listId] : [])));
-        const found = [...lists].flatMap((id) => readAnswer(store, id, JSON.stringify(words)).suggestions);
+        const at = new Date().toISOString();
+        const found = readAnswer(store, words, asked_again);
         const accepted = found.filter((s) => s.accepted);
         const named = (s: Suggestion) => `${store.words[s.wordId].headword}: ${s.field}`;
+        const known = (id: string) => Object.hasOwn(store.words, id);
+        const declined = turned_down
+          .filter((d) => known(d.id))
+          .map((d) => ({ id: d.id, fields: d.fields.filter((f) => isMissing(store.words[d.id], f) && !accepted.some((s) => s.wordId === d.id && s.field === f)) }))
+          .filter((d) => d.fields.length);
         return {
-          // Only accepted ones go in: acceptedOps would note the others as turned down by the user.
-          ops: acceptedOps(store, accepted, new Date().toISOString()),
+          ops: [...acceptedOps(store, accepted, at), ...declined.map((d): Op => ({ type: "declineAi", at, wordId: d.id, fields: d.fields }))],
           saved: accepted.map((s) => (s.similar ? `${named(s)} (${s.similar.word})` : named(s))),
           left_as_it_was: found.filter((s) => !s.accepted).map(named),
-          unknown_ids: words.filter((w) => !Object.hasOwn(store.words, w.id)).map((w) => w.id),
+          will_not_be_suggested_again: declined.flatMap((d) => d.fields.map((f) => `${store.words[d.id].headword}: ${f}`)),
+          unknown_ids: [...words, ...turned_down].filter((w) => !known(w.id)).map((w) => w.id),
         };
       });
       return answer({ ...done, ops: undefined });
