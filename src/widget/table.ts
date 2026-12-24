@@ -4,7 +4,7 @@ import { similarProblem } from "../shared/similar.ts";
 import { toneColour, toneText } from "../shared/tone.ts";
 import { createToneMap } from "../shared/tonemap.ts";
 import type { SimilarWord, Tone } from "../shared/types.ts";
-import { type Choice, choicesText, type Suggested } from "./choices.ts";
+import { type Choice, choicesText, type Draft, type Suggested } from "./choices.ts";
 
 /**
  * The table of suggestions that Claude shows in the chat (see the parrot-fill-in skill). It uses the app's own tone map.
@@ -26,7 +26,44 @@ function chip(tone?: Tone): HTMLElement {
   return el("span", { className: "pt-chip" }, dot, tone ? toneText(tone) : "Not placed yet");
 }
 
-function wordRow(s: Suggested, n: number, open: boolean, changed: () => void): { row: HTMLElement; choice: Choice; valid(): boolean } {
+/** The parts only a new word has: whether to add it, and what it is. */
+function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, changed: () => void) {
+  const error = el("span", { className: "pt-error" });
+  const field = (key: "word" | "meaning" | "context" | "comment", label: string, placeholder = "") => {
+    const long = key === "context";
+    const input = long ? el("textarea", { rows: 3 }) : el("input", { type: "text" });
+    Object.assign(input, { value: draft[key], placeholder, maxLength: { word: 100, meaning: 400, context: 1000, comment: 500 }[key] });
+    input.dataset.shareEdit = `${key}-${n}`;
+    input.setAttribute("aria-label", `${label} for ${s.word}`);
+    input.oninput = () => {
+      draft[key] = clean(input.value);
+      error.textContent = "";
+      changed();
+    };
+    return { input, row: el("div", { className: "pt-row" }, el("span", { textContent: label }), input) };
+  };
+  const word = field("word", "Word");
+  const meaning = field("meaning", "Meaning");
+  const comment = field("comment", "Tell Claude", "Anything I got wrong? e.g. “I meant the noun”");
+  const on = Object.assign(tick(), { checked: draft.on });
+  const head = el("p", {}, el("label", {}, on, el("b", { textContent: ` ${n}. ${s.word}` })), el("span", { className: "pt-muted", textContent: s.pos ? ` ${s.pos}` : "" }));
+  const known = s.known ? [el("p", { className: "pt-unsure", textContent: `Already in Parrot: ${s.known}. Tick it if this is another meaning.` })] : [];
+  const details = el("div", { hidden: !draft.on });
+  on.onchange = () => {
+    draft.on = on.checked;
+    details.hidden = !draft.on;
+    changed();
+  };
+  const valid = () => {
+    if (!draft.on || (draft.word && draft.meaning)) return true;
+    error.textContent = "A word needs its name and a meaning. To skip it, untick it.";
+    (draft.word ? meaning : word).input.focus();
+    return false;
+  };
+  return { head: [head, ...known], details, before: [word.row, meaning.row, error], after: [field("context", "Context", "Where you met it").row], comment: comment.row, valid };
+}
+
+function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, isDraft: boolean): { row: HTMLElement; choice: Choice; valid(): boolean } {
   const choice: Choice = {
     polish: s.polish,
     tone: s.formality === undefined || s.attitude === undefined ? undefined : { formality: s.formality, attitude: s.attitude },
@@ -34,6 +71,9 @@ function wordRow(s: Suggested, n: number, open: boolean, changed: () => void): {
     toneOn: s.formality !== undefined && s.attitude !== undefined,
     similar: (s.similar ?? []).map((w) => ({ ...w, on: true })),
   };
+  const d: Draft = s;
+  if (isDraft) choice.draft = { on: !d.known, word: d.word, meaning: d.meaning, context: d.context ?? "", comment: "" };
+  const fields = choice.draft && draftFields(d, n, choice.draft, changed);
   let mapOpen = open;
   let adding: { word: string; note: string; tone?: Tone } | undefined;
 
@@ -159,16 +199,20 @@ function wordRow(s: Suggested, n: number, open: boolean, changed: () => void): {
   drawChip();
   drawMap();
   drawSimilar();
-  const row = el(
-    "section",
-    { className: "pt-word" },
-    el("p", {}, el("b", { textContent: `${n}. ${s.word}` }), el("span", { className: "pt-muted", textContent: ` ${s.meaning}` })),
-    ...(s.unsure ? [el("p", { className: "pt-unsure", textContent: `Not sure: ${s.unsure}` })] : []),
+  const values = [
     el("div", { className: "pt-row" }, el("label", {}, polishOn, "Polish"), el("div", { className: "pt-value" }, polish, error)),
     el("div", { className: "pt-row" }, el("label", {}, toneOn, "Tone"), place, mapSlot),
     el("div", { className: "pt-row" }, el("span", { textContent: "Similar" }), similarSlot, formSlot),
-  );
+  ];
+  const unsure = s.unsure ? [el("p", { className: "pt-unsure", textContent: `Not sure: ${s.unsure}` })] : [];
+  const row = el("section", { className: "pt-word" });
+  if (fields) {
+    fields.details.append(...unsure, ...fields.before, ...fields.after, ...values);
+    row.append(...fields.head, fields.details, fields.comment);
+  } else row.append(el("p", {}, el("b", { textContent: `${n}. ${s.word}` }), el("span", { className: "pt-muted", textContent: ` ${s.meaning}` })), ...unsure, ...values);
   const valid = () => {
+    if (fields && !fields.valid()) return false;
+    if (choice.draft && !choice.draft.on) return true;
     if (adding?.word.trim()) {
       formSlot.querySelector(".pt-error")!.textContent = "Add this word or cancel it first.";
       formSlot.scrollIntoView({ block: "center" });
@@ -182,7 +226,12 @@ function wordRow(s: Suggested, n: number, open: boolean, changed: () => void): {
   return { row, choice, valid };
 }
 
-export function show(root: HTMLElement, list: string, words: Suggested[], send: (text: string) => void) {
+/** Values for words that are already saved. */
+export const show = (root: HTMLElement, list: string, words: Suggested[], send: (text: string) => void) => table(root, list, words, send, false);
+/** New words from a transcript, before they go to the scratch list. */
+export const showDrafts = (root: HTMLElement, source: string, words: Draft[], send: (text: string) => void) => table(root, source, words, send, true);
+
+function table(root: HTMLElement, list: string, words: Suggested[], send: (text: string) => void, isDraft: boolean) {
   const count = el("span", { className: "pt-muted" });
   count.setAttribute("aria-live", "polite");
   const rows: ReturnType<typeof wordRow>[] = [];
@@ -190,7 +239,7 @@ export function show(root: HTMLElement, list: string, words: Suggested[], send: 
     const n = choicesText(list, words, rows.map((r) => r.choice)).split("\n").length - 1;
     count.textContent = n ? `${n} ${n === 1 ? "word" : "words"} changed by you` : "No changes yet";
   };
-  words.forEach((w, i) => rows.push(wordRow(w, i + 1, i === 0, changed)));
+  words.forEach((w, i) => rows.push(wordRow(w, i + 1, i === 0, changed, isDraft)));
   const button = el("button", { type: "button", textContent: "Put my choices in the message box ↗" });
   button.onclick = () => {
     if (rows.every((r) => r.valid())) send(choicesText(list, words, rows.map((r) => r.choice)));

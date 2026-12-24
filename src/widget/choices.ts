@@ -13,8 +13,18 @@ export interface Suggested {
   unsure?: string;
 }
 
+/** A word found in a transcript, before it goes to the scratch list. */
+export interface Draft extends Suggested {
+  pos?: string;
+  context?: string;
+  /** The meaning already saved in Parrot. Such a word starts unticked. */
+  known?: string;
+}
+
 /** What the user made of it. */
 export interface Choice {
+  /** Only for drafts. */
+  draft?: { on: boolean; word: string; meaning: string; context: string; comment: string };
   polish?: string;
   polishOn: boolean;
   tone?: Tone;
@@ -24,11 +34,28 @@ export interface Choice {
 
 const numbers = (t: Tone) => `${toneText(t)} (${Number(t.formality.toFixed(2))}, ${Number(t.attitude.toFixed(2))})`;
 
+/** What the user changed about the draft itself. */
+function draftParts(w: Draft, d: NonNullable<Choice["draft"]>): string[] {
+  const parts: string[] = [];
+  if (d.on && w.known) parts.push("add it, it's another meaning");
+  if (d.word !== w.word) parts.push(`word: ${d.word}`);
+  if (d.meaning !== w.meaning) parts.push(`meaning: ${d.meaning}`);
+  if (d.context !== (w.context ?? "")) parts.push(d.context ? `context: ${d.context}` : "no context");
+  return parts;
+}
+
 /** The message the user sends back: only what differs from the suggestions, one line per word. */
-export function choicesText(list: string, words: Suggested[], choices: Choice[]): string {
+export function choicesText(name: string, words: Suggested[], choices: Choice[]): string {
+  const drafts = choices.some((c) => c.draft);
   const lines = words.flatMap((w, i) => {
     const c = choices[i];
     const parts: string[] = [];
+    const comment = c.draft?.comment ? [`comment: ${c.draft.comment}`] : [];
+    if (c.draft && !c.draft.on) {
+      const out = [...((w as Draft).known ? [] : ["leave it out"]), ...comment];
+      return out.length ? [`${i + 1}. ${w.word}: ${out.join("; ")}`] : [];
+    }
+    if (c.draft) parts.push(...draftParts(w, c.draft));
     if (!c.polishOn) {
       if (w.polish) parts.push("no Polish");
     } else if (c.polish !== w.polish) parts.push(`Polish: ${c.polish}`);
@@ -38,7 +65,9 @@ export function choicesText(list: string, words: Suggested[], choices: Choice[])
     const out = c.similar.filter((s) => !s.on && !s.mine).map((s) => s.word);
     if (out.length) parts.push(`without similar: ${out.join(", ")}`);
     for (const s of c.similar) if (s.on && s.mine) parts.push(`my similar word: ${s.word}, ${numbers(s)}${s.note ? `, “${s.note}”` : ""}`);
+    parts.push(...comment);
     return parts.length ? [`${i + 1}. ${w.word}: ${parts.join("; ")}`] : [];
   });
-  return `Save the suggestions for ${list} to Parrot${lines.length ? ", with these changes:" : " as they are."}${lines.map((l) => `\n${l}`).join("")}`;
+  const what = drafts ? `Add the words from ${name} to my Parrot scratch list` : `Save the suggestions for ${name} to Parrot`;
+  return `${what}${lines.length ? ", with these changes:" : " as they are."}${lines.map((l) => `\n${l}`).join("")}`;
 }

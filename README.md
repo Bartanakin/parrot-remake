@@ -75,7 +75,7 @@ In Claude Code in this folder, with the MCP server on, ask to “fill in” one 
 
 ### 8. Words from a transcript (optional)
 
-Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) or name a recording in Google Recorder, and ask Claude Code in this folder to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md` and the MCP server. The words wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
+Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) or name a recording in Google Recorder, and ask Claude Code in this folder to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md` and the MCP server. It shows you the words in a table to correct first, and adds them once you agree. They wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
 
 ### 9. Words from films on a PC (optional)
 

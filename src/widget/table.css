@@ -7,7 +7,8 @@
 .pt-error { color: var(--text-danger); font-size: 13px; }
 .pt-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 6px 10px; align-items: baseline; margin: 6px 0; }
 .pt-row label { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
-.pt-row input[type="text"] { width: 100%; box-sizing: border-box; }
+.pt-row input[type="text"], .pt-row textarea { width: 100%; box-sizing: border-box; }
+.pt-row textarea { font: inherit; resize: vertical; }
 .pt-value { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .pt-list { flex-direction: column; align-items: flex-start; }
 .pt-wide { grid-column: 1 / -1; }

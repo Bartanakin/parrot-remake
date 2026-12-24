@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { bundle } from "../../scripts/build-widget.mjs";
-import { type Choice, choicesText, type Suggested } from "./choices.ts";
+import { type Choice, choicesText, type Draft, type Suggested } from "./choices.ts";
 
 const evade = { word: "evade", formality: 0.8, attitude: 0, note: "formal" };
 const words: Suggested[] = [
@@ -22,6 +22,24 @@ test("the message has only what you changed", () => {
   assert.equal(
     choicesText("Old", words, c),
     "Save the suggestions for Old to Parrot, with these changes:\n1. loopy: no Polish; tone: Formal · Disapproving (0.65, -0.4); without similar: evade; my similar word: nuts, Informal · Disapproving (-0.5, -0.3)",
+  );
+});
+
+test("for new words, the message also says which to leave out and what you corrected", () => {
+  const drafts: Draft[] = [
+    { word: "slip", meaning: "a mistake", context: "He ran." },
+    { word: "ruse", meaning: "a trick", known: "a trick" },
+    { word: "flop", meaning: "a failure" },
+  ];
+  const start = (): Choice[] => drafts.map((w) => ({ polishOn: false, toneOn: false, similar: [], draft: { on: !w.known, word: w.word, meaning: w.meaning, context: w.context ?? "", comment: "" } }));
+  const c = start();
+  assert.equal(choicesText("my film", drafts, c), "Add the words from my film to my Parrot scratch list as they are.");
+  Object.assign(c[0].draft!, { word: "give someone the slip", meaning: "to escape", context: "", comment: "I meant the idiom" });
+  c[1].draft!.on = true;
+  Object.assign(c[2].draft!, { on: false, word: "ignored" });
+  assert.equal(
+    choicesText("my film", drafts, c),
+    "Add the words from my film to my Parrot scratch list, with these changes:\n1. slip: word: give someone the slip; meaning: to escape; no context; comment: I meant the idiom\n2. ruse: add it, it's another meaning\n3. flop: leave it out",
   );
 });
 
