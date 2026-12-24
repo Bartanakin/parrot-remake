@@ -48,7 +48,7 @@ the words stay in the chat.
 ```html
 <h2 class="sr-only">Editable drafts of the words from my film</h2>
 <div id="parrot"></div>
-<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v4/widget/table.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v5/widget/table.js"></script>
 <script>
 ParrotTable.showDrafts(document.getElementById("parrot"), "my film", [
   { word: "give someone the slip", pos: "idiom", meaning: "to escape from someone who is following you",

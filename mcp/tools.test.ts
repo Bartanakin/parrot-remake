@@ -82,9 +82,9 @@ beforeEach(() => {
   file = JSON.stringify(store);
 });
 
-test("offers the four tools, none of which deletes", async () => {
+test("offers the five tools, none of which deletes", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["add_drafts", "fill_in", "find_words", "read_list"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["add_drafts", "fill_in", "find_words", "read_list", "read_scratch_list"]);
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint || t.annotations?.destructiveHint === false));
 });
 
@@ -104,6 +104,30 @@ test("drafts reach the scratch list; words you have are reported, not added", as
   const again = await call("add_drafts", { drafts });
   assert.deepEqual(again.value.already_waiting, ["punch-up", "flop"]);
   assert.equal(uploads, 1, "nothing new, so nothing uploaded");
+});
+
+test("a jotted note is read with clues, and gives way to the draft made from it", async () => {
+  const store = saved();
+  store.scratch = {
+    N: { id: "N", text: "trifled with", note: "the uncle", addedAt: "2026-01-05T20:00:00.000Z" },
+    M: { id: "M", text: "seep", addedAt: "2026-01-09T20:00:00.000Z" },
+  };
+  store.words.A.addedAt = "2026-01-05T19:50:00.000Z";
+  store.words.A.myContext = "a farm in Idaho";
+  file = JSON.stringify(store);
+  const { value } = await call("read_scratch_list");
+  assert.equal(value.to_prepare, 2);
+  assert.deepEqual([value.words[0].id, value.words[0].note, value.words[0].added_around_then], ["N", "the uncle", [{ word: "ruse", minutes: -10, context: "a farm in Idaho" }]]);
+  assert.match(value.words[0].jotted_down, /January 2026/);
+  assert.deepEqual(value.words[1].added_around_then, []);
+
+  await call("add_drafts", { drafts: [{ word: "trifle with someone", meaning: "to treat someone without respect", jotted: "N" }] });
+  const left = Object.values(saved().scratch!);
+  assert.deepEqual(left.map((s) => s.text).sort(), ["seep", "trifle with someone"]);
+  const draft = left.find((s) => s.draft)!;
+  assert.deepEqual([draft.note, draft.addedAt], ["the uncle", "2026-01-05T20:00:00.000Z"]);
+  const again = (await call("read_scratch_list")).value;
+  assert.deepEqual([again.to_prepare, again.already_prepared], [1, ["trifle with someone"]]);
 });
 
 test("also_known adds a word you have, but only once", async () => {

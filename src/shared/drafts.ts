@@ -30,6 +30,8 @@ export interface DraftRow {
   accepted: boolean;
   /** Set when you are correcting one that is on the scratch list already. */
   item?: ScratchItem;
+  /** The id of the plain note it was prepared from, which may be spelt differently ("trifled with"). */
+  jotted?: string;
 }
 
 const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -65,9 +67,23 @@ export function readDrafts(store: Store, items: unknown[]): { rows: DraftRow[]; 
     if (lookup.length) draft.lookup = lookup;
     const known = Object.values(store.words).filter((w) => sameEntry(w.headword, text));
     const waiting = Object.values(store.scratch ?? {}).some((s) => s.draft && sameEntry(s.text, text));
-    rows.push({ text, draft, known, waiting, accepted: !known.length && !waiting });
+    rows.push({ text, draft, known, waiting, accepted: !known.length && !waiting, jotted: line(r.jotted, 100) || undefined });
   }
   return { rows, skipped };
+}
+
+const AROUND = 3 * 60 * 60 * 1000;
+/** The words you added closest in time to a note: they may come from the same book or film, which helps you remember it. */
+export function addedAround(store: Store, item: ScratchItem): { word: string; minutes: number; context?: string }[] {
+  const minutes = (at: string) => Math.round((Date.parse(at) - Date.parse(item.addedAt)) / 60000);
+  return [
+    ...Object.values(store.words).map((w) => ({ word: w.headword, at: w.addedAt, context: w.myContext })),
+    ...Object.values(store.scratch ?? {}).filter((s) => s.id !== item.id).map((s) => ({ word: s.text, at: s.addedAt, context: s.draft?.context ?? s.note })),
+  ]
+    .filter((o) => Math.abs(Date.parse(o.at) - Date.parse(item.addedAt)) <= AROUND)
+    .map((o) => ({ word: o.word, minutes: minutes(o.at), context: o.context }))
+    .sort((a, b) => Math.abs(a.minutes) - Math.abs(b.minutes))
+    .slice(0, 5);
 }
 
 /** A draft from the scratch list, opened again to correct it. */
@@ -117,18 +133,19 @@ export function withSuggestions(rows: DraftRow[], suggestions: Suggestion[]): Dr
   });
 }
 
-/** Puts the ticked ones on the scratch list. A plain note of the same word there is replaced. */
+/** Puts the ticked ones on the scratch list. A plain note of the same word there is replaced; what you wrote in it and its date are kept. */
 export function draftOps(store: Store, rows: DraftRow[], at: string, newId: () => string): Op[] {
   return rows.flatMap((r): Op[] => {
     const text = r.text.trim();
     if (!r.accepted || !text) return [];
     // Corrected in place, unless it was paired or removed in the meantime.
     if (r.item) return store.scratch?.[r.item.id] ? [{ type: "addScratch", at, item: { ...r.item, text, draft: r.draft } }] : [];
-    const plain = Object.values(store.scratch ?? {}).filter((s) => !s.draft && sameWord(s.text, text));
+    const plain = Object.values(store.scratch ?? {}).filter((s) => !s.draft && (s.id === r.jotted || sameWord(s.text, text)));
+    const addedAt = plain.map((s) => s.addedAt).sort()[0] ?? at;
     const note = plain.map((s) => s.note).filter(Boolean).join("; ") || undefined;
     return [
       ...plain.map((s): Op => ({ type: "removeScratch", at, id: s.id })),
-      { type: "addScratch", at, item: { id: newId(), text, note, addedAt: at, draft: r.draft } },
+      { type: "addScratch", at, item: { id: newId(), text, note, addedAt, draft: r.draft } },
     ];
   });
 }

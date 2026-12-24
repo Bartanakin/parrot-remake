@@ -2,13 +2,16 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { acceptedOps, BATCH, exportRows, hasGaps, isMissing, readAnswer, type Suggestion } from "../src/shared/aifill.ts";
-import { draftOps, readDrafts, sameEntry } from "../src/shared/drafts.ts";
+import { addedAround, draftOps, readDrafts, sameEntry } from "../src/shared/drafts.ts";
 import { DriveAuthError, downloadStore, syncOps } from "../src/shared/drive.ts";
 import { scratchItems, wordsInList } from "../src/shared/store.ts";
 import type { Op, Store } from "../src/shared/types.ts";
 import { accessToken, forgetAccess } from "./google.ts";
 
-/** The tools only add. There is deliberately none that deletes, or that replaces something the user already has. */
+/**
+ * The tools only add. There is deliberately none that deletes, or that replaces something the user already has.
+ * One exception: a plain note on the scratch list gives way to the full draft made from it, which keeps what was written in it and its date.
+ */
 
 async function withToken<T>(work: (token: string) => Promise<T>): Promise<T> {
   try {
@@ -78,6 +81,7 @@ export function parrotServer(): McpServer {
               context: z.string().optional().describe("Where the user met it"),
               lookup: z.array(z.string()).max(3).optional().describe("Other forms to look up"),
               unsure: z.string().optional().describe("Why the user should check it"),
+              jotted: z.string().optional().describe("The id from read_scratch_list, if the user had jotted this word down: the draft takes the note's place"),
             }),
           )
           .min(1)
@@ -100,6 +104,35 @@ export function parrotServer(): McpServer {
         };
       });
       return answer({ ...done, ops: undefined });
+    },
+  );
+
+  server.registerTool(
+    "read_scratch_list",
+    {
+      title: "Read the scratch list",
+      description: `The words the user jotted down and nobody has prepared yet, oldest first, ${BATCH} at a time, with clues to where they met each one: their note, when they jotted it down, and what they added in the hours around it (minutes: negative is before). Prepare them with add_drafts, passing the id as jotted.`,
+      inputSchema: { offset: z.number().int().min(0).optional() },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ offset = 0 }) => {
+      const store = await load();
+      const items = scratchItems(store).reverse();
+      const plain = items.filter((s) => !s.draft);
+      const next = offset + BATCH;
+      return answer({
+        to_prepare: plain.length,
+        next_offset: next < plain.length ? next : undefined,
+        words: plain.slice(offset, next).map((s) => ({
+          id: s.id,
+          text: s.text,
+          note: s.note,
+          jotted_down: new Date(s.addedAt).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" }),
+          added_around_then: addedAround(store, s),
+          already_saved_meanings: Object.values(store.words).filter((w) => sameEntry(w.headword, s.text)).map((w) => w.definition),
+        })),
+        already_prepared: items.filter((s) => s.draft).map((s) => s.text),
+      });
     },
   );
 

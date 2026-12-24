@@ -58,7 +58,7 @@ Sign in at <https://platform.claude.com>, create an API key, and paste it in the
 
 ### 6. MCP server: Claude reads and adds words without a browser (optional)
 
-`mcp/server.ts` runs on your computer and works on the same Google Drive file as the app. Its tools can add drafts to the scratch list, look words up, read a list, and fill in empty fields. None of them deletes or replaces anything.
+`mcp/server.ts` runs on your computer and works on the same Google Drive file as the app. Its tools can add drafts to the scratch list, look words up, read a list or the scratch list, and fill in empty fields. None of them deletes or replaces your words; a note you jotted down gives way only to the full draft made from it.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in the **same project** as before: **Create client** → **Desktop app** → **Download JSON**.
 2. Save that file as `google-client.json` in a folder named `.parrot` in your user folder (`C:\Users\you\.parrot`). It stays out of this repository.
@@ -72,6 +72,8 @@ While the Google project is in **Testing**, Google ends the sign-in after 7 days
 ### 7. Filling in fields with Claude (optional)
 
 In Claude Code in this folder, with the MCP server on, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the Claude desktop app: in the conversation, or in the right panel for longer lists), and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
+
+“Fill in my scratch list” does the same for the words you jotted down. Claude also helps you recall where you met each one, from your note, the date and what you added around then. A note of a word or two when you jot it down helps most.
 
 ### 8. Words from a transcript (optional)
 

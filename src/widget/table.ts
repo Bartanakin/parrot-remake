@@ -45,6 +45,8 @@ function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, c
   const word = field("word", "Word");
   const meaning = field("meaning", "Meaning");
   const comment = field("comment", "Tell Claude", "Anything I got wrong? e.g. “I meant the noun”");
+  const context = field("context", "Context", "Where you met it");
+  if (s.clue) context.row.append(el("span", { className: "pt-muted pt-clue", textContent: `To jog your memory: ${s.clue}` }));
   const on = Object.assign(tick(), { checked: draft.on });
   const head = el("p", {}, el("label", {}, on, el("b", { textContent: ` ${n}. ${s.word}` })), el("span", { className: "pt-muted", textContent: s.pos ? ` ${s.pos}` : "" }));
   const known = s.known ? [el("p", { className: "pt-unsure", textContent: `Already in Parrot: ${s.known}. Tick it if this is another meaning.` })] : [];
@@ -60,7 +62,7 @@ function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, c
     (draft.word ? meaning : word).input.focus();
     return false;
   };
-  return { head: [head, ...known], details, before: [word.row, meaning.row, error], after: [field("context", "Context", "Where you met it").row], comment: comment.row, valid };
+  return { head: [head, ...known], details, before: [word.row, meaning.row, error], after: [context.row], comment: comment.row, valid };
 }
 
 function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, isDraft: boolean, saved?: Choice): { row: HTMLElement; choice: Choice; valid(): boolean; read(): void } {

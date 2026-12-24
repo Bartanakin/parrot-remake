@@ -17,6 +17,8 @@ export interface Suggested {
 export interface Draft extends Suggested {
   pos?: string;
   context?: string;
+  /** What may help the user remember where they met it. */
+  clue?: string;
   /** The meaning already saved in Parrot. Such a word starts unticked. */
   known?: string;
   /** The user's own tick, when the table is shown again after their comments. */
