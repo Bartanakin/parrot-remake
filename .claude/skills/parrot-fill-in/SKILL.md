@@ -86,7 +86,7 @@ words of this batch. It has Parrot's own tone map. The file holds only code: the
 ```html
 <h2 class="sr-only">Editable suggestions for the words in Previous 11</h2>
 <div id="parrot"></div>
-<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v5/widget/table.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v6/widget/table.js"></script>
 <script>
 ParrotTable.show(document.getElementById("parrot"), "Previous 11", [
   { word: "loopy", meaning: "strange, unusual, or silly", polish: "stuknięty", formality: -0.4, attitude: -0.4,
@@ -102,7 +102,7 @@ the rest as you suggested it. "no Polish" and "no tone" go in `turned_down`.
 
 ### Changing the table
 
-After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v6`…) and use it above and in `../parrot-from-transcript/SKILL.md`. Then
+After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v7`…) and use it above and in `../parrot-from-transcript/SKILL.md`. Then
 publish `table.js` (and `index.html`, if changed) to the panel page again.
 
 ## Input

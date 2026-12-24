@@ -8,9 +8,9 @@ import { setLanguage, tr } from "./i18n.ts";
 const src = join(import.meta.dirname, "..");
 afterEach(() => setLanguage("en"));
 
-/** Every text the app or the shared code passes to tr() or msg(). */
+/** Every text the app, the shared code or the table passes to tr() or msg(). */
 function usedTexts(): Set<string> {
-  const files = ["app", "shared"].flatMap((dir) => readdirSync(join(src, dir)).map((f) => join(src, dir, f)));
+  const files = ["app", "shared", "widget"].flatMap((dir) => readdirSync(join(src, dir)).map((f) => join(src, dir, f)));
   const code = files.filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.endsWith("i18n.ts")).map((f) => readFileSync(f, "utf8"));
   return new Set(code.flatMap((c) => [...c.matchAll(/\b(?:tr|msg)\(\s*("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]) as string)));
 }

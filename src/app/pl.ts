@@ -195,7 +195,6 @@ export const pl: Record<string, string> = {
   "Change": "Zmień",
   "Change {word}": "Zmień {word}",
   "Close map": "Zamknij mapę",
-  "Place it": "Wybierz miejsce",
 
   // Scratch list
   "Scratch list": "Brudnopis",
@@ -215,7 +214,15 @@ export const pl: Record<string, string> = {
   "Saved “{word}”": "Zapisano „{word}”",
   "Saved “{word}” to {list}": "Zapisano „{word}” na liście {list}",
   "Back to the scratch list": "Wróć do brudnopisu",
-  "Edit the draft": "Edytuj szkic",
+  "Edit the word": "Edytuj słowo",
+  "Word": "Słowo",
+  "{field} for {word}": "{field}: {word}",
+  "Meaning": "Znaczenie",
+  "Part of speech": "Część mowy",
+  "Write the word and its meaning.": "Wpisz słowo i jego znaczenie.",
+  "Type a translation, or untick Polish.": "Wpisz tłumaczenie albo odznacz „Polski”.",
+  "Add this word or cancel it first.": "Najpierw dodaj to słowo albo anuluj.",
+  "Show map": "Pokaż mapę",
   "Change what isn't right. The word stays on your scratch list until you pair it with Cambridge.":
     "Popraw to, co się nie zgadza. Słowo zostanie w brudnopisie, dopóki nie połączysz go z Cambridge.",
   "Check this one:": "Sprawdź to:",
@@ -223,8 +230,6 @@ export const pl: Record<string, string> = {
   "Context": "Kontekst",
   "Where you met it": "Skąd je znasz",
   "This word isn't on the scratch list any more.": "Tego słowa nie ma już w brudnopisie.",
-  "Nothing to save: the word is empty.": "Nie ma czego zapisać: słowo jest puste.",
-  "Draft saved": "Szkic zapisany",
 
   // Settings, sign-in and syncing
   "Settings": "Ustawienia",

@@ -1,14 +1,15 @@
 import "../shared/tone.css";
+import "../widget/table.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
-import type { Suggestion } from "../shared/aifill.ts";
-import { draftCard, draftOps, type DraftRow, draftSuggestions, editRow, handMadeOps, isHandMade, isOwnCard, lookupUrl, ownCardOps, withSuggestions } from "../shared/drafts.ts";
+import { handMadeOps, isHandMade, isOwnCard, lookupUrl, ownCardOps } from "../shared/drafts.ts";
 import { mergeSimilar, sameWord, similarOf, similarProblem } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone } from "../shared/tonemap.ts";
 import { LIST_LIMIT, type ScratchItem, type SimilarWord, type Tone, type Word, type WordList } from "../shared/types.ts";
 import { language, msg, setLanguage, tr } from "../shared/i18n.ts";
 import { pl } from "./pl.ts";
+import { editorResult, isTypingInEditor, openEditor, showEditor } from "./editdraft.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
@@ -328,7 +329,7 @@ function toneSection(w: Word): string {
 /** Words close in meaning but elsewhere on the map: yours, and AI suggestions, labelled as such. */
 function similarSection(w: Word): string {
   const similar = similarOf(w);
-  if (editing?.wordId === w.id && !editing.fill) return similarForm(w, editing);
+  if (editing?.wordId === w.id) return similarForm(w, editing);
   const add = `<p><button class="link" data-act="addsimilar" data-id="${esc(w.id)}">＋ ${tr("Add a similar word")}</button></p>`;
   if (!similar.length) return add;
   const store = getStore();
@@ -348,8 +349,6 @@ function similarSection(w: Word): string {
 interface SimilarDraft {
   wordId: string;
   n?: number;
-  /** Opened while editing a draft: it joins the draft's suggestions (n is its place among them), saved with the rest. */
-  fill?: boolean;
   word: string;
   note: string;
   tone?: Tone;
@@ -358,8 +357,6 @@ interface SimilarDraft {
   error?: string;
 }
 let editing: SimilarDraft | undefined;
-/** The saved word, or the draft being edited. */
-const cardOf = (id: string): Word | undefined => getStore().words[id] ?? draftCard(found, id);
 
 function similarForm(w: Word, d: SimilarDraft): string {
   return `<form class="similar-form" data-form="similar">
@@ -369,7 +366,7 @@ function similarForm(w: Word, d: SimilarDraft): string {
     <p class="muted" data-similar-tone>${d.tone ? esc(toneText(d.tone)) : tr("Click the map where it belongs.")}</p>
     <div data-similar-map></div>
     ${d.error ? `<p class="error-box">⚠ ${esc(d.error)}</p>` : ""}
-    <p class="photo-buttons"><button type="submit">${!d.fill ? tr("Save") : d.n === undefined ? tr("Add") : tr("Done")}</button> <button type="button" class="secondary" data-act="cancelsimilar">${tr("Cancel")}</button></p>
+    <p class="photo-buttons"><button type="submit">${tr("Save")}</button> <button type="button" class="secondary" data-act="cancelsimilar">${tr("Cancel")}</button></p>
   </form>`;
 }
 
@@ -388,10 +385,9 @@ function openSimilarForm(draft: SimilarDraft) {
 function showSimilarMap() {
   const d = editing;
   const slot = app.querySelector("[data-similar-map]");
-  const w = d && cardOf(d.wordId);
+  const w = d && getStore().words[d.wordId];
   if (!slot || !w) return;
-  const suggested = d.fill ? fill.suggestions?.find((s) => s.wordId === w.id && s.tone && s.accepted)?.tone : undefined;
-  const { formality, attitude } = suggested ?? toneOf(w);
+  const { formality, attitude } = toneOf(w);
   slot.append(
     createToneMap({
       headword: d.word || tr("Similar word"),
@@ -409,39 +405,19 @@ function showSimilarMap() {
 
 function saveSimilar() {
   const d = editing;
-  const w = d && cardOf(d.wordId);
+  const w = d && getStore().words[d.wordId];
   if (!w) return;
   const word = d.word.replace(/\s+/g, " ").trim();
-  const others = similarOf(w).filter((_, i) => d.fill || i !== d.n);
-  const suggested = d.fill ? fill.suggestions!.filter((s, i) => s.wordId === w.id && s.similar && i !== d.n) : [];
-  d.error = suggested.some((s) => sameWord(s.similar!.word, word)) ? tr("“{word}” is already on this card.", { word }) : similarProblem(word, w.headword, others, d.tone);
+  const others = similarOf(w).filter((_, i) => i !== d.n);
+  d.error = similarProblem(word, w.headword, others, d.tone);
   (document.activeElement as HTMLElement | null)?.blur();
   if (d.error || !d.tone) return render();
   const saved: SimilarWord = { word, note: d.note.replace(/\s+/g, " ").trim(), ...d.tone, mine: true };
-  if (d.fill) {
-    const suggestion: Suggestion = { wordId: w.id, field: "similar", text: "", similar: saved, accepted: true };
-    if (d.n === undefined) fill.suggestions!.push(suggestion);
-    else fill.suggestions![d.n] = suggestion;
-    editing = undefined;
-    return render();
-  }
   const similar = d.n === undefined ? [...others, saved] : similarOf(w).map((s, i) => (i === d.n ? saved : s));
   editing = undefined;
   commit({ type: "setSimilar", at: now(), wordId: w.id, similar });
 }
 
-/** Before saving a draft: takes along a similar word typed but not added yet, or shows what it still needs. */
-function finishSimilar(): boolean {
-  if (editing?.fill && editing.word.trim()) {
-    saveSimilar();
-    if (editing) {
-      app.querySelector(".similar-form")?.scrollIntoView({ block: "center" });
-      return false;
-    }
-  }
-  editing = undefined;
-  return true;
-}
 
 /** Draws the maps of the words that are open. In a list that can be 200 words, so not the folded ones. */
 function showTones() {
@@ -692,69 +668,6 @@ function addByHand(listId: string) {
   app.querySelector<HTMLInputElement>('[data-typed="word"]')?.focus({ preventScroll: true });
 }
 
-/* What you change while editing a draft from the scratch list: its Polish, tone and similar words, each with a tick. */
-const freshFill = () => ({ suggestions: undefined as Suggestion[] | undefined, openMaps: new Set<number>() });
-let fill = freshFill();
-
-function suggestionRow(s: Suggestion, i: number): string {
-  const label = { polish: `🇵🇱 ${tr("Polish")}`, tone: `🎨 ${tr("Tone")}`, similar: `🔀 ${tr("Similar")}` }[s.field];
-  const chip =
-    s.field === "tone" &&
-    `<span class="tone-chip" data-fill-chip="${i}"><i style="background:${s.tone ? toneColour(s.tone) : "transparent"}"></i><span>${s.tone ? esc(toneText(s.tone)) : tr("Not placed yet")}</span></span>
-     <button class="link" data-act="fillmap" data-id="${i}" aria-expanded="${fill.openMaps.has(i)}">${fill.openMaps.has(i) ? tr("Close map") : s.tone ? tr("Change") : tr("Place it")}</button>`;
-  if (s.similar) {
-    if (editing?.fill && editing.n === i) return similarForm(cardOf(s.wordId)!, editing);
-    const { word, note, mine } = s.similar;
-    return `<div class="fill-row">
-      <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
-      <div><b>${esc(word)}</b> <span class="tone-chip"><i style="background:${toneColour(s.similar)}"></i>${esc(toneText(s.similar))}</span>${mine ? ` <small class="muted">${tr("yours")}</small>` : ""}
-        <button class="link" data-act="editsuggested" data-n="${i}" aria-label="${tr("Change {word}", { word: esc(word) })}">${tr("Change")}</button>${note ? `<br><span class="muted">${esc(note)}</span>` : ""}</div>
-    </div>`;
-  }
-  return `<div class="fill-row">
-    <label><input type="checkbox" data-fill-tick="${i}" ${s.accepted ? "checked" : ""}> ${label}</label>
-    <div>${chip || `<input data-fill-text="${i}" data-keep="1" value="${esc(s.text)}" aria-label="${label}" />`}</div>
-    ${fill.openMaps.has(i) ? `<div class="fill-map" data-fill-map="${i}"></div>` : ""}
-  </div>`;
-}
-
-/** A draft's Polish, tone and similar words, with the form for adding another. */
-function suggestionRows(w: Word): string {
-  return `${fill.suggestions!.map((s, i) => (s.wordId === w.id ? suggestionRow(s, i) : "")).join("")}
-    ${
-      editing?.fill && editing.wordId === w.id && editing.n === undefined
-        ? similarForm(w, editing)
-        : `<p><button class="link" data-act="addsuggested" data-id="${esc(w.id)}">＋ ${tr("Add a similar word")}</button></p>`
-    }`;
-}
-
-/** Draws the opened maps while you edit a draft. Moving a dot changes the suggestion and ticks it. */
-function showFillMaps() {
-  for (const slot of app.querySelectorAll<HTMLElement>("[data-fill-map]")) {
-    const i = Number(slot.dataset.fillMap);
-    const s = fill.suggestions?.[i];
-    if (s?.field !== "tone") continue;
-    slot.append(
-      createToneMap({
-        headword: cardOf(s.wordId)?.headword ?? "",
-        tone: s.tone ?? {},
-        onChange: (tone) => {
-          s.tone = tone;
-          s.accepted = true;
-          // Updated in place, so the dot keeps the focus for the arrow keys.
-          const chip = app.querySelector<HTMLElement>(`[data-fill-chip="${i}"]`);
-          if (chip) {
-            chip.querySelector("i")!.style.background = toneColour(tone);
-            chip.querySelector("span")!.textContent = toneText(tone);
-          }
-          const tick = app.querySelector<HTMLInputElement>(`[data-fill-tick="${i}"]`);
-          if (tick) tick.checked = true;
-        },
-      }),
-    );
-  }
-}
-
 function learntView(): string {
   const words = sortWords(learntWords(getStore()));
   return `${header(tr("Learnt pile"))}<main>
@@ -780,31 +693,12 @@ function draftDetails(i: ScratchItem): string {
     ${d.context ? `<span class="muted">📍 ${esc(d.context)}</span>` : ""}`;
 }
 
-/* Editing a word Claude put on the scratch list. There is never more than one here. */
-let found: DraftRow[] = [];
-
 function draftsView(): string {
-  return `${header(tr("Edit the draft"))}<main><p><button class="link" data-act="scratch">← ${tr("Back to the scratch list")}</button></p>
+  return `${header(tr("Edit the word"))}<main><p><button class="link" data-act="scratch">← ${tr("Back to the scratch list")}</button></p>
     <p>${tr("Change what isn't right. The word stays on your scratch list until you pair it with Cambridge.")}</p>
-    ${found
-      .map(({ text, draft: d, known }, i) => `<section class="panel fill-word draft" data-tile="draft-${i}">
-        <div class="draft-head"><input data-draft-text="${i}" data-keep="1" value="${esc(text)}" aria-label="${tr("Word or phrase")}" /></div>
-        ${d.unsure ? `<p class="warn">⚠ ${tr("Check this one:")} ${esc(d.unsure)}</p>` : ""}
-        ${known.length ? `<p class="warn">${tr("Already in Parrot: {meanings}.", { meanings: known.map((w) => esc(w.definition)).join(" · ") })}</p>` : ""}
-        <p>${d.pos ? `<span class="muted">${esc(d.pos)} —</span> ` : ""}${esc(d.meaning)}</p>
-        <label class="fill-row"><span>📍 ${tr("Context")}</span> <textarea data-draft-context="${i}" data-keep="1" rows="3" placeholder="${tr("Where you met it")}">${esc(d.context)}</textarea></label>
-        ${suggestionRows(cardOf(`draft-${i}`)!)}
-      </section>`)
-      .join("")}
+    <section class="panel draft-edit"></section>
     <div class="actions"><button class="secondary" data-act="scratch">${tr("Cancel")}</button>
       <button data-act="draftssave">${tr("Save")}</button></div></main>`;
-}
-
-function editDraft(item: ScratchItem) {
-  found = [editRow(getStore(), item)];
-  editing = undefined;
-  fill = { ...freshFill(), suggestions: draftSuggestions(found) };
-  go({ name: "drafts" });
 }
 
 function scratchView(): string {
@@ -824,7 +718,8 @@ function scratchView(): string {
             ${i.draft ? draftDetails(i) : ""}
             <span class="muted small">${new Date(i.addedAt).toLocaleDateString(language() === "pl" ? "pl" : undefined)}</span></div>
           <a class="button secondary" href="${esc(lookupUrl(i.text, i.draft && i.id))}" target="_blank" rel="noopener">${i.draft ? tr("Pair with Cambridge ↗") : "Cambridge ↗"}</a>
-          ${i.draft ? `<button class="link" data-act="editdraft" data-id="${esc(i.id)}">${tr("Edit")}</button> <button class="link" data-act="owncard" data-id="${esc(i.id)}" title="${tr("For phrases Cambridge doesn't have")}">${tr("Save without Cambridge")}</button>` : ""}
+          <button class="link" data-act="editdraft" data-id="${esc(i.id)}">${tr("Edit")}</button>
+          ${i.draft ? `<button class="link" data-act="owncard" data-id="${esc(i.id)}" title="${tr("For phrases Cambridge doesn't have")}">${tr("Save without Cambridge")}</button>` : ""}
           <button class="link danger" data-act="unscratch" data-id="${esc(i.id)}" title="${tr("Remove from the scratch list")}">✕</button>
         </li>`,
       )
@@ -860,7 +755,7 @@ function settings(from?: View): string {
 function render() {
   const focused = (document.activeElement as HTMLElement | null)?.dataset;
   const focusedPolish = focused?.polish ?? focused?.hint ?? focused?.context ?? (focused?.keep && (document.activeElement as HTMLInputElement).value ? "typing" : undefined);
-  if (focusedPolish || isDraggingTone()) return; // don't wipe what is being typed or dragged
+  if (focusedPolish || isDraggingTone() || (view.name === "drafts" && isTypingInEditor())) return; // don't wipe what is being typed or dragged
   // Arrow keys on the tone map: keep the focus on the same word's dot.
   const toneFocus = document.activeElement?.classList.contains("tone-dot")
     ? document.activeElement.closest<HTMLElement>("[data-tone-word]")?.dataset.toneWord
@@ -877,7 +772,7 @@ function render() {
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
   showPhotos();
   showTones();
-  showFillMaps();
+  if (view.name === "drafts") showEditor(app.querySelector(".draft-edit"));
   showSimilarMap();
   returnTo(place); // the page was shorter for a moment, before the maps were drawn
   if (toneFocus) app.querySelector<HTMLElement>(`[data-tone-word="${CSS.escape(toneFocus)}"] .tone-dot`)?.focus({ preventScroll: true });
@@ -973,11 +868,6 @@ app.addEventListener("click", (e) => {
   }
   const id = el.dataset.id;
   switch (el.dataset.act) {
-    case "fillmap": {
-      const i = Number(id);
-      if (!fill.openMaps.delete(i)) fill.openMaps.add(i);
-      return render();
-    }
     case "home": return go({ name: "home" });
     case "settings": return go({ name: "settings", from: view.name === "home" || view.name === "settings" ? undefined : view });
     case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
@@ -995,14 +885,6 @@ app.addEventListener("click", (e) => {
       const n = Number(el.dataset.n);
       const s = w && similarOf(w)[n];
       if (s) openSimilarForm({ wordId: w.id, n, word: s.word, note: s.note, tone: { formality: s.formality, attitude: s.attitude } });
-      return;
-    }
-    case "addsuggested":
-      return openSimilarForm({ wordId: id!, fill: true, word: "", note: "" });
-    case "editsuggested": {
-      const n = Number(el.dataset.n);
-      const s = fill.suggestions?.[n];
-      if (s?.similar) openSimilarForm({ wordId: s.wordId, n, fill: true, word: s.similar.word, note: s.similar.note, tone: { formality: s.similar.formality, attitude: s.similar.attitude } });
       return;
     }
     case "cancelsimilar":
@@ -1024,18 +906,18 @@ app.addEventListener("click", (e) => {
     case "resettone": return commit({ type: "setTone", at: now(), wordId: id!, tone: null });
     case "editdraft": {
       const item = getStore().scratch?.[id!];
-      if (item?.draft) editDraft(item);
-      return;
+      if (!item) return;
+      openEditor(item, getStore());
+      return go({ name: "drafts" });
     }
     case "draftssave": {
-      if (!finishSimilar()) return;
-      const id = found[0]?.item?.id;
-      const ops = draftOps(getStore(), withSuggestions(found, fill.suggestions ?? []), now(), () => crypto.randomUUID());
-      if (!ops.length) return toast(id && getStore().scratch?.[id] ? tr("Nothing to save: the word is empty.") : tr("This word isn't on the scratch list any more."));
-      found = [];
-      commit(...ops);
+      const item = editorResult();
+      if (!item) return;
       go({ name: "scratch" });
-      return toast(tr("Draft saved"));
+      // It may have been paired, removed or prepared by Claude in the meantime.
+      if (!getStore().scratch?.[item.id]) return toast(tr("This word isn't on the scratch list any more."));
+      commit({ type: "addScratch", at: now(), item });
+      return toast(tr("Saved “{word}”", { word: item.text }));
     }
     case "owncard": {
       const item = getStore().scratch?.[id!];
@@ -1170,10 +1052,6 @@ app.addEventListener("input", (e) => {
   }
   if (el.dataset.typed) typed[el.dataset.typed as keyof typeof typed] = el.value;
   if (editing && el.dataset.similar === "note") editing.note = el.value;
-  if (el.dataset.draftText) found[Number(el.dataset.draftText)].text = el.value;
-  if (el.dataset.draftContext) found[Number(el.dataset.draftContext)].draft.context = el.value.trim() || undefined;
-  if (el.dataset.fillText) fill.suggestions![Number(el.dataset.fillText)].text = el.value;
-  if (el.dataset.fillTick) fill.suggestions![Number(el.dataset.fillTick)].accepted = el.checked;
 });
 
 app.addEventListener("keydown", (e) => {

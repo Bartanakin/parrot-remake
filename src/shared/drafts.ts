@@ -1,4 +1,4 @@
-import { onePolish, type Suggestion } from "./aifill.ts";
+import { onePolish } from "./aifill.ts";
 import { cleanSimilar, mergeSimilar, sameWord } from "./similar.ts";
 import { clampTone, toneOf } from "./tone.ts";
 import type { AiContext, Op, ScratchDraft, ScratchItem, SimilarWord, Store, Tone, Word } from "./types.ts";
@@ -28,8 +28,6 @@ export interface DraftRow {
   /** Already waiting on the scratch list as a draft. */
   waiting: boolean;
   accepted: boolean;
-  /** Set when you are correcting one that is on the scratch list already. */
-  item?: ScratchItem;
   /** The id of the plain note it was prepared from, which may be spelt differently ("trifled with"). */
   jotted?: string;
 }
@@ -86,60 +84,11 @@ export function addedAround(store: Store, item: ScratchItem): { word: string; mi
     .slice(0, 5);
 }
 
-/** A draft from the scratch list, opened again to correct it. */
-export const editRow = (store: Store, item: ScratchItem): DraftRow => ({
-  text: item.text,
-  draft: structuredClone(item.draft!),
-  known: Object.values(store.words).filter((w) => sameEntry(w.headword, item.text)),
-  waiting: false,
-  accepted: true,
-  item,
-});
-
-const ROW = "draft-";
-/** The draft as a card, for the parts of the app that show cards. It isn't saved like this. */
-export function draftCard(rows: DraftRow[], id: string): Word | undefined {
-  const r = id.startsWith(ROW) ? rows[Number(id.slice(ROW.length))] : undefined;
-  return r && { id, headword: r.text, pos: r.draft.pos, definition: r.draft.meaning, grammar: [], examples: [], polish: [], url: "", listId: "", addedAt: "", updatedAt: "", reviews: [] };
-}
-
-/** What can be changed in the drafts, in the form the "Edit the draft" screen uses. Polish and tone are always there, so you can fill them in. */
-export const draftSuggestions = (rows: DraftRow[]): Suggestion[] =>
-  rows.flatMap(({ draft: d }, i): Suggestion[] => {
-    const wordId = ROW + i;
-    return [
-      { wordId, field: "polish", text: d.polish ?? "", accepted: true },
-      { wordId, field: "tone", text: "", tone: d.tone, accepted: true },
-      ...(d.similar ?? []).map((similar): Suggestion => ({ wordId, field: "similar", text: "", similar, accepted: true })),
-    ];
-  });
-
-/** Puts the ticked suggestions back into their drafts. */
-export function withSuggestions(rows: DraftRow[], suggestions: Suggestion[]): DraftRow[] {
-  return rows.map((r, i) => {
-    const mine = suggestions.filter((s) => s.wordId === ROW + i && s.accepted);
-    const { polish: _p, tone: before, placed, similar: _s, ...rest } = r.draft;
-    const draft: ScratchDraft = rest;
-    const polish = mine.find((s) => s.field === "polish")?.text.trim();
-    if (polish) draft.polish = polish;
-    const tone = mine.find((s) => s.field === "tone")?.tone;
-    if (tone) {
-      draft.tone = tone;
-      if (placed || tone.formality !== before?.formality || tone.attitude !== before?.attitude) draft.placed = true;
-    }
-    const similar = mine.flatMap((s) => s.similar ?? []).filter((s) => !sameWord(s.word, r.text));
-    if (similar.length) draft.similar = similar;
-    return { ...r, draft };
-  });
-}
-
 /** Puts the ticked ones on the scratch list. A plain note of the same word there is replaced; what you wrote in it and its date are kept. */
 export function draftOps(store: Store, rows: DraftRow[], at: string, newId: () => string): Op[] {
   return rows.flatMap((r): Op[] => {
     const text = r.text.trim();
     if (!r.accepted || !text) return [];
-    // Corrected in place, unless it was paired or removed in the meantime.
-    if (r.item) return store.scratch?.[r.item.id] ? [{ type: "addScratch", at, item: { ...r.item, text, draft: r.draft } }] : [];
     const plain = Object.values(store.scratch ?? {}).filter((s) => !s.draft && (s.id === r.jotted || sameWord(s.text, text)));
     const addedAt = plain.map((s) => s.addedAt).sort()[0] ?? at;
     const note = plain.map((s) => s.note).filter(Boolean).join("; ") || undefined;

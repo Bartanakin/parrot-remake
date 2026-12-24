@@ -152,12 +152,6 @@ label.button.secondary { border: 1px solid var(--green); color: var(--green); }
 .tone-places .on i { opacity: 1; }
 .tone-chip { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .tone-chip i { width: 11px; height: 11px; border-radius: 50%; }
-.fill-row input[type="checkbox"] { width: 18px; height: 18px; vertical-align: -3px; margin: 0 4px 0 0; accent-color: var(--green); }
-.fill-word > p { margin: 0 0 6px; }
-.fill-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0; }
-.fill-row .tone-chip { margin-left: 0; font-size: 14px; color: var(--ink); }
-.fill-map { grid-column: 1 / -1; }
-.fill-row button.link { font-size: 14px; margin: 0 8px; }
 .tone h4.similar-head { margin: 16px 0 4px; }
 ul.similar { list-style: none; padding: 0; margin: 0; }
 ul.similar li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
@@ -173,7 +167,9 @@ ul.similar button.link { margin: 0; padding: 4px 6px; }
 .warn { color: #9a5b00; font-size: 14px; }
 @media (prefers-color-scheme: dark) { .warn { color: #e8b04a; } }
 label.button { cursor: pointer; }
-.draft p { margin: 6px 0; }
-.draft-head { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.draft-head input[data-draft-text] { font-weight: 700; }
-.draft textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; resize: vertical; }
+/* The row of Claude's table (src/widget) in Parrot's colours. */
+.draft-edit { --text-primary: var(--ink); --text-secondary: var(--muted); --text-accent: var(--green); --text-danger: var(--red); --text-warning: #9a5b00; --surface-2: var(--card); --border: var(--line); --border-strong: var(--line); }
+@media (prefers-color-scheme: dark) { .draft-edit { --text-warning: #e8b04a; } }
+.draft-edit .pt-word { border: 0; padding: 0; }
+.draft-edit input[type="text"], .draft-edit textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; min-width: 0; }
+.draft-edit input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--green); }

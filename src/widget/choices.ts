@@ -1,5 +1,6 @@
+import { sameWord } from "../shared/similar.ts";
 import { toneText } from "../shared/tone.ts";
-import type { SimilarWord, Tone } from "../shared/types.ts";
+import type { ScratchDraft, ScratchItem, SimilarWord, Tone } from "../shared/types.ts";
 
 /** What Claude suggests for one word. */
 export interface Suggested {
@@ -17,6 +18,8 @@ export interface Suggested {
 export interface Draft extends Suggested {
   pos?: string;
   context?: string;
+  /** What the user wrote when they jotted it down. Only Parrot shows it. */
+  note?: string;
   /** What may help the user remember where they met it. */
   clue?: string;
   /** The meaning already saved in Parrot. Such a word starts unticked. */
@@ -29,8 +32,8 @@ export const startsOn = (w: Draft) => w.on ?? !w.known;
 
 /** What the user made of it. */
 export interface Choice {
-  /** Only for drafts. */
-  draft?: { on: boolean; word: string; meaning: string; context: string; comment: string };
+  /** Only for drafts; note and pos only in Parrot itself. */
+  draft?: { on: boolean; word: string; meaning: string; context: string; comment: string; note?: string; pos?: string };
   polish?: string;
   polishOn: boolean;
   tone?: Tone;
@@ -71,8 +74,8 @@ export function choicesText(name: string, words: Suggested[], choices: Choice[])
     if (!c.toneOn) {
       if (w.formality !== undefined) parts.push("no tone");
     } else if (c.tone!.formality !== w.formality || c.tone!.attitude !== w.attitude) parts.push(`tone: ${numbers(c.tone!)}`);
-    const suggested = (s: SimilarWord) => (w.similar ?? []).some((x) => x.word === s.word);
-    const out = c.similar.filter((s) => !s.on && suggested(s)).map((s) => s.word);
+    const suggested = (s: SimilarWord) => (w.similar ?? []).some((x) => x.word === s.word && x.note === s.note && x.formality === s.formality && x.attitude === s.attitude);
+    const out = (w.similar ?? []).filter((x) => !c.similar.some((s) => s.on && s.word === x.word)).map((x) => x.word);
     if (out.length) parts.push(`without similar: ${out.join(", ")}`);
     for (const s of c.similar) if (s.on && !suggested(s)) parts.push(`my similar word: ${s.word}, ${numbers(s)}${s.note ? `, “${s.note}”` : ""}`);
     parts.push(...comment);
@@ -82,4 +85,26 @@ export function choicesText(name: string, words: Suggested[], choices: Choice[])
   if (hasComments(choices)) return `Don't add anything to Parrot yet. Correct the words from ${name} using my comments, then show me the table again:${list}`;
   const what = drafts ? `Add the words from ${name} to my Parrot scratch list` : `Save the suggestions for ${name} to Parrot`;
   return `${what}${lines.length ? ", with these changes:" : " as they are."}${list}`;
+}
+
+/** The word on the scratch list as the user left it on Parrot's Edit screen. Without a meaning it is still a plain note. */
+export function editedItem(item: ScratchItem, c: Choice): ScratchItem {
+  const { word, meaning, note, pos, context } = c.draft!;
+  const before = item.draft;
+  const similar = c.similar.filter((s) => s.on && !sameWord(s.word, word)).map(({ on: _, ...s }): SimilarWord => s);
+  const tone = c.toneOn ? c.tone : undefined;
+  const moved = tone && (tone.formality !== before?.tone?.formality || tone.attitude !== before?.tone?.attitude);
+  const draft: ScratchDraft = {
+    meaning,
+    ...(pos && { pos }),
+    ...(c.polishOn && c.polish && { polish: c.polish }),
+    ...(tone && { tone }),
+    ...(tone && (moved || before?.placed) && { placed: true }),
+    ...(similar.length && { similar }),
+    ...(context && { context }),
+    // Once the user has corrected the meaning, the doubt about it is gone.
+    ...(before?.unsure && meaning === before.meaning && { unsure: before.unsure }),
+    ...(before?.lookup && { lookup: before.lookup }),
+  };
+  return { id: item.id, text: word, ...(note && { note }), addedAt: item.addedAt, ...(meaning && { draft }) };
 }
