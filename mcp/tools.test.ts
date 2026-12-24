@@ -122,7 +122,7 @@ test("filling in never replaces your text or what you turned down", async () => 
   const { value } = await call("fill_in", {
     words: [
       { id: "A", polish: "podstęp", formality: 0.4, attitude: -0.4 },
-      { id: "B", polish: "wymijać", similar: [{ word: "dodge", formality: 0, attitude: 0, note: "x" }, { word: "shirk", formality: 0.3, attitude: -0.4, note: "a duty" }] },
+      { id: "B", polish: "wymijać", similar: [{ word: "dodge", formality: 0, attitude: 0, note: "x" }, { word: "shirk", formality: 0.3, attitude: -0.4, note: "a duty" }, { word: "duck", formality: -0.4, attitude: 0, mine: true }, { word: "no note", formality: 0, attitude: 0 }] },
       { id: "C", polish: "wścibski" },
       { id: "nope", polish: "x" },
     ],
@@ -132,7 +132,8 @@ test("filling in never replaces your text or what you turned down", async () => 
   assert.deepEqual(A.myTone, { formality: 0.4, attitude: -0.4 });
   assert.equal(B.myPolish, "unikać");
   assert.equal(B.declined, undefined, "not noted as turned down either");
-  assert.deepEqual(B.similar!.map((s) => [s.word, s.note]), [["dodge", "mine"], ["shirk", "a duty"]]);
+  assert.deepEqual(B.similar!.map((s) => [s.word, s.note]), [["dodge", "mine"], ["shirk", "a duty"], ["duck", ""]]);
+  assert.deepEqual(B.similar!.map((s) => !!s.mine), [false, false, true]);
   assert.equal(C.myPolish, undefined);
   assert.deepEqual(value.left_as_it_was, ["evade: polish", "nosy: polish"]);
   assert.deepEqual(value.unknown_ids, ["nope"]);

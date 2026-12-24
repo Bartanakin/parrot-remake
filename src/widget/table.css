@@ -1,0 +1,19 @@
+.parrot-table { --ink: var(--text-primary); --card: var(--surface-2); --line: var(--border-strong); font-size: 14px; line-height: 1.5; }
+.pt-word { border-top: 0.5px solid var(--border); padding: 12px 0; }
+.pt-word p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.pt-word b { font-weight: 500; }
+.pt-muted { color: var(--text-secondary); font-size: 13px; }
+.pt-word .pt-unsure { color: var(--text-warning); font-size: 13px; }
+.pt-error { color: var(--text-danger); font-size: 13px; }
+.pt-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 6px 10px; align-items: baseline; margin: 6px 0; }
+.pt-row label { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.pt-row input[type="text"] { width: 100%; box-sizing: border-box; }
+.pt-value { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.pt-list { flex-direction: column; align-items: flex-start; }
+.pt-wide { grid-column: 1 / -1; }
+.pt-wide:empty { display: none; }
+.pt-chip { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.pt-chip i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.parrot-table button.pt-link { border: 0; background: none; padding: 0; height: auto; min-height: 0; color: var(--text-accent); font-size: 13px; cursor: pointer; }
+.pt-form { display: grid; gap: 8px; border: 0.5px solid var(--border-strong); border-radius: 12px; padding: 12px; }
+.pt-send { border-top: 0.5px solid var(--border); padding: 14px 0; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

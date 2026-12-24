@@ -43,7 +43,7 @@ function change<T extends { ops: Op[] }>(plan: (store: Store) => T): Promise<T> 
 const answer = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value, null, 1) }] });
 
 const scale = z.number().min(-1).max(1);
-const similar = z.array(z.object({ word: z.string(), formality: scale, attitude: scale, note: z.string() })).max(5);
+const similar = z.array(z.object({ word: z.string(), formality: scale, attitude: scale, note: z.string().default(""), mine: z.boolean().optional().describe("The user's own word, not a suggestion") })).max(5);
 
 function listNamed(store: Store, name: string) {
   const found = store.lists.filter((l) => l.id === name || l.name.toLowerCase() === name.trim().toLowerCase());

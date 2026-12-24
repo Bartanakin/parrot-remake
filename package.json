@@ -8,9 +8,10 @@
     "build": "npm run typecheck && npm run build:app && npm run build:ext",
     "build:app": "vite build",
     "build:ext": "node scripts/build-extension.mjs",
+    "build:widget": "node scripts/build-widget.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.mcp.json",
     "check:cambridge": "node scripts/check-cambridge.mjs file:./src/shared/cambridge.ts",
-    "test": "node --experimental-strip-types --test src/shared/*.test.ts mcp/*.test.ts",
+    "test": "node --experimental-strip-types --test src/shared/*.test.ts src/widget/*.test.ts mcp/*.test.ts",
     "mcp:signin": "node mcp/signin.ts"
   },
   "dependencies": {
