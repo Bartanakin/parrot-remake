@@ -10,3 +10,6 @@ client-secret*
 transcripts/
 *-parrot.json
 *-answer.json
+# Speech recognition for film recordings: programs and models, several GB
+.whisper/
+__pycache__/

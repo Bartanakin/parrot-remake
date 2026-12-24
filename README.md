@@ -64,6 +64,18 @@ Open a list → **Fill in with AI** → copy the words or download them as a fil
 
 Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) and ask an agent that supports skills to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md`. Open its file in **Scratch list** → **From a transcript**. The words wait there as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
 
+### 8. Words from films on a PC (optional)
+
+[OBS Studio](https://obsproject.com/) records the film's sound on audio track 1 and your microphone on track 2. Whisper turns both into one transcript on your own computer; the sound is not sent anywhere. It needs Python and about 1.7 GB of downloads: the program, and the speech model on the first run. To use an NVIDIA graphics card, also install `scripts\film\requirements-nvidia.txt` (1.25 GB more).
+
+```powershell
+python -m venv .whisper
+.whisper\Scripts\python -m pip install -r scripts\film\requirements.txt
+.whisper\Scripts\python scripts\film\transcribe.py "C:\path\to\recording.mp4"
+```
+
+In OBS: **Settings** → **Output** → **Advanced** → **Recording**, tick audio tracks 1 and 2. Then **Edit** → **Advanced Audio Properties**: Desktop Audio only on track 1, Mic/Aux only on track 2. Wear headphones, so that the microphone doesn't hear the film. The script writes the transcript to `transcripts/`, and section 7 takes over from there.
+
 ## Development
 
 | Command | What it does |
