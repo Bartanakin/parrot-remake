@@ -23,9 +23,11 @@ corrects them in a table. Later they pair each one with its Cambridge Dictionary
 6. Show the drafts in the table described below, about 20 at a time, and wait. **Nothing goes to Parrot before the
    user agrees.** If you can't show widgets, write a plain table instead: word, meaning, Polish, tone in words,
    context, and which ones they already have.
-7. Apply their changes. If a comment changes what a word is or means, work that word out again (meaning, Polish, tone,
-   similar words) and show only the reworked ones in a new table before adding them. The others needn't wait.
-8. Add the agreed ones with `add_drafts`. Words the user already has but wants with another meaning go in a separate
+7. **If there is any comment, add nothing yet**, not even the words without one, whatever else the message says. A
+   comment can also come as text attached from a `comment-…` field of the table. Correct those words (meaning, Polish,
+   tone, similar words, context, as the comment needs), then show the **whole** table again, with the user's other
+   changes and ticks kept, and say in a line per word what you corrected. Repeat until a reply has no comment.
+8. Then add the agreed ones with `add_drafts`. Words the user already has but wants with another meaning go in a separate
    call with `also_known`. Tell the user which words were added and which were left out.
 9. If the tools aren't there or report a problem, still show the table, then write the drafts to `transcripts/<transcript name>-parrot.json`, so
    the work isn't lost, and say what is wrong: the server starts with a new session in the Parrot folder, and
@@ -46,21 +48,22 @@ the words stay in the chat.
 ```html
 <h2 class="sr-only">Editable drafts of the words from my film</h2>
 <div id="parrot"></div>
-<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v2/widget/table.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v3/widget/table.js"></script>
 <script>
 ParrotTable.showDrafts(document.getElementById("parrot"), "my film", [
   { word: "give someone the slip", pos: "idiom", meaning: "to escape from someone who is following you",
     polish: "wymknąć się komuś", formality: -0.3, attitude: 0, context: "Pip loses two men in the market.",
     similar: [{ word: "evade", formality: 0.7, attitude: 0, note: "formal; also used for taxes and questions" }],
     unsure: "only if you were not sure: why, in a few words",
-    known: "only if the user already has the word: the meaning they saved" },
+    known: "only if the user already has the word: the meaning they saved",
+    on: true }, // only when showing the table again: whether the user had it ticked
 ], sendPrompt);
 </script>
 ```
 
 A word with `known` starts unticked. If you can tell that this is another meaning, say so in `unsure`. The button puts
 the user's choices in their message box: only what differs from your drafts, by number, with tones as (formality,
-attitude). That message, once sent, is their agreement: the rest is as you suggested, and unticked known words stay out.
+attitude). That message, once sent, is their agreement, unless it has comments (step 7): the rest is as you suggested, and unticked known words stay out.
 "no Polish", "no tone" and "no context" mean leaving those keys out; their own similar words get `"mine": true`.
 
 `../parrot-fill-in/SKILL.md`, "The table", says how to publish a change to it.

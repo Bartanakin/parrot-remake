@@ -4,7 +4,7 @@ import { similarProblem } from "../shared/similar.ts";
 import { toneColour, toneText } from "../shared/tone.ts";
 import { createToneMap } from "../shared/tonemap.ts";
 import type { SimilarWord, Tone } from "../shared/types.ts";
-import { type Choice, choicesText, type Draft, type Suggested } from "./choices.ts";
+import { type Choice, choicesText, type Draft, hasComments, startsOn, type Suggested } from "./choices.ts";
 
 /**
  * The table of suggestions that Claude shows in the chat (see the parrot-fill-in skill). It uses the app's own tone map.
@@ -63,7 +63,7 @@ function draftFields(s: Draft, n: number, draft: NonNullable<Choice["draft"]>, c
   return { head: [head, ...known], details, before: [word.row, meaning.row, error], after: [field("context", "Context", "Where you met it").row], comment: comment.row, valid };
 }
 
-function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, isDraft: boolean): { row: HTMLElement; choice: Choice; valid(): boolean } {
+function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, isDraft: boolean): { row: HTMLElement; choice: Choice; valid(): boolean; read(): void } {
   const choice: Choice = {
     polish: s.polish,
     tone: s.formality === undefined || s.attitude === undefined ? undefined : { formality: s.formality, attitude: s.attitude },
@@ -72,7 +72,7 @@ function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, is
     similar: (s.similar ?? []).map((w) => ({ ...w, on: true })),
   };
   const d: Draft = s;
-  if (isDraft) choice.draft = { on: !d.known, word: d.word, meaning: d.meaning, context: d.context ?? "", comment: "" };
+  if (isDraft) choice.draft = { on: startsOn(d), word: d.word, meaning: d.meaning, context: d.context ?? "", comment: "" };
   const fields = choice.draft && draftFields(d, n, choice.draft, changed);
   let mapOpen = open;
   let adding: { word: string; note: string; tone?: Tone } | undefined;
@@ -223,7 +223,16 @@ function wordRow(s: Suggested, n: number, open: boolean, changed: () => void, is
     polish.focus();
     return false;
   };
-  return { row, choice, valid };
+  const typed = new Map<HTMLInputElement | HTMLTextAreaElement, string>();
+  const fieldsNow = () => row.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-share-edit]");
+  for (const f of fieldsNow()) {
+    typed.set(f, f.value);
+    f.addEventListener("input", () => typed.set(f, f.value));
+  }
+  const read = () => {
+    for (const f of fieldsNow()) if (typed.get(f) !== f.value) f.dispatchEvent(new Event("input"));
+  };
+  return { row, choice, valid, read };
 }
 
 /** Values for words that are already saved. */
@@ -235,13 +244,16 @@ function table(root: HTMLElement, list: string, words: Suggested[], send: (text:
   const count = el("span", { className: "pt-muted" });
   count.setAttribute("aria-live", "polite");
   const rows: ReturnType<typeof wordRow>[] = [];
+  const button = el("button", { type: "button" });
   const changed = () => {
+    button.textContent = hasComments(rows.map((r) => r.choice)) ? "Ask Claude to correct them and show me again ↗" : "Put my choices in the message box ↗";
     const n = choicesText(list, words, rows.map((r) => r.choice)).split("\n").length - 1;
     count.textContent = n ? `${n} ${n === 1 ? "word" : "words"} changed by you` : "No changes yet";
   };
   words.forEach((w, i) => rows.push(wordRow(w, i + 1, i === 0, changed, isDraft)));
-  const button = el("button", { type: "button", textContent: "Put my choices in the message box ↗" });
   button.onclick = () => {
+    // Text can get into a field without an input event (the chat may put it back after a reload), so read them all again.
+    for (const r of rows) r.read();
     if (rows.every((r) => r.valid())) send(choicesText(list, words, rows.map((r) => r.choice)));
   };
   root.classList.add("parrot-table");

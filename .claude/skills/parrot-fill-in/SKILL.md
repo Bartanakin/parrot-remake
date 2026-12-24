@@ -32,7 +32,7 @@ words of this batch. It has Parrot's own tone map. The file holds only code: the
 ```html
 <h2 class="sr-only">Editable suggestions for the words in Previous 11</h2>
 <div id="parrot"></div>
-<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v2/widget/table.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Bartanakin/parrot-remake@table-v3/widget/table.js"></script>
 <script>
 ParrotTable.show(document.getElementById("parrot"), "Previous 11", [
   { word: "loopy", meaning: "strange, unusual, or silly", polish: "stuknięty", formality: -0.4, attitude: -0.4,
@@ -46,7 +46,7 @@ Leave out the keys you have no value for. The button puts the user's choices in 
 your suggestions, by number, with tones as (formality, attitude). That message, once sent, is their agreement: save
 the rest as you suggested it. "no Polish" and "no tone" go in `turned_down`.
 
-After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v3`…) and use it above and in `../parrot-from-transcript/SKILL.md`.
+After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v4`…) and use it above and in `../parrot-from-transcript/SKILL.md`.
 
 ## Input
 

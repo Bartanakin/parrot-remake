@@ -34,13 +34,31 @@ test("for new words, the message also says which to leave out and what you corre
   const start = (): Choice[] => drafts.map((w) => ({ polishOn: false, toneOn: false, similar: [], draft: { on: !w.known, word: w.word, meaning: w.meaning, context: w.context ?? "", comment: "" } }));
   const c = start();
   assert.equal(choicesText("my film", drafts, c), "Add the words from my film to my Parrot scratch list as they are.");
-  Object.assign(c[0].draft!, { word: "give someone the slip", meaning: "to escape", context: "", comment: "I meant the idiom" });
+  Object.assign(c[0].draft!, { word: "give someone the slip", meaning: "to escape", context: "" });
   c[1].draft!.on = true;
   Object.assign(c[2].draft!, { on: false, word: "ignored" });
   assert.equal(
     choicesText("my film", drafts, c),
-    "Add the words from my film to my Parrot scratch list, with these changes:\n1. slip: word: give someone the slip; meaning: to escape; no context; comment: I meant the idiom\n2. ruse: add it, it's another meaning\n3. flop: leave it out",
+    "Add the words from my film to my Parrot scratch list, with these changes:\n1. slip: word: give someone the slip; meaning: to escape; no context\n2. ruse: add it, it's another meaning\n3. flop: leave it out",
   );
+  c[2].draft!.comment = "I meant the verb";
+  assert.equal(
+    choicesText("my film", drafts, c),
+    "Don't add anything to Parrot yet. Correct the words from my film using my comments, then show me the table again:\n1. slip: word: give someone the slip; meaning: to escape; no context\n2. ruse: add it, it's another meaning\n3. flop: leave it out; comment: I meant the verb",
+  );
+});
+
+test("a table shown again starts from what you chose, and reports only new changes", () => {
+  const mine = { word: "trick", formality: 0, attitude: 0, note: "", mine: true };
+  const again: Draft[] = [
+    { word: "ruse", meaning: "a trick", known: "a trick", on: true, similar: [mine] },
+    { word: "flop", meaning: "a failure", on: false },
+  ];
+  const c = again.map((w): Choice => ({ polishOn: false, toneOn: false, similar: (w.similar ?? []).map((s) => ({ ...s, on: true })), draft: { on: w.on!, word: w.word, meaning: w.meaning, context: "", comment: "" } }));
+  assert.equal(choicesText("my film", again, c), "Add the words from my film to my Parrot scratch list as they are.");
+  c[0].similar[0].on = false;
+  c[1].draft!.on = true;
+  assert.equal(choicesText("my film", again, c), "Add the words from my film to my Parrot scratch list, with these changes:\n1. ruse: without similar: trick\n2. flop: add it");
 });
 
 test("widget/table.js is up to date (npm run build:widget)", async () => {
