@@ -101,7 +101,9 @@ Add three or four words, so that there is something to review.
    then 1 or 2.
 4. **Listen & spell** plays the word and they type it. It needs a recording, so hand-added words appear as flip cards. The mode can be
    changed in the middle of a review.
-5. A word in the **Learnt pile** can return: open it and press **Back to reviewing**.
+5. They can leave at any card with **← Lists**. The first screen then shows **Continue review**, which returns to the same card, even
+   after closing the app. Parrot remembers one quiz, on that device; answering or turning a card in a new quiz replaces it.
+6. A word in the **Learnt pile** can return: open it and press **Back to reviewing**.
 
 This is the end of the core. Ask what they want next, or take a break.
 
@@ -176,6 +178,7 @@ their words. **Sign out** in Settings is safe once the badge says everything is 
 | New list | Nowa lista |
 | Add a word by hand | Dodaj słowo ręcznie |
 | Review | Powtórka |
+| Continue review | Wróć do powtórki |
 | Shuffle all lists | Przetasuj wszystkie listy |
 | Flip cards | Fiszki |
 | Listen & spell | Słuchaj i pisz |

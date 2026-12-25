@@ -3,6 +3,7 @@ import "../widget/table.css";
 import "./style.css";
 import { activeWords, learntWords, scratchItems, shuffle, wordsInList } from "../shared/store.ts";
 import { handMadeOps, isHandMade, isOwnCard, lookupUrl, ownCardOps } from "../shared/drafts.ts";
+import { isStarted, readQuiz, resumeQuiz, type Quiz } from "../shared/paused.ts";
 import { mergeSimilar, sameWord, similarOf, similarProblem } from "../shared/similar.ts";
 import { isPlaced, toneColour, toneOf, toneText } from "../shared/tone.ts";
 import { createToneMap, createToneScene, isDraggingTone } from "../shared/tonemap.ts";
@@ -12,7 +13,7 @@ import { pl } from "./pl.ts";
 import { editorResult, isTypingInEditor, openEditor, showEditor } from "./editdraft.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
-import { commit, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
+import { commit, demo, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
 import { addPhotos, forgetPhotoFiles, photoUrl, removePhoto } from "./photos.ts";
 
 /** Your choice on this device, else the browser's language. */
@@ -496,11 +497,40 @@ function cardBack(w: Word): string {
 
 /* ---------------- views ---------------- */
 
+/** One quiz is remembered on this device, so you can leave it, use the app or close it, and go on later. */
+const PAUSED_KEY = demo ? "parrot.demo.paused" : "parrot.paused";
+
+function rememberQuiz(v: Extract<View, { name: "review" }>) {
+  const { name: _, ...quiz } = v;
+  if (v.index >= v.queue.length) localStorage.removeItem(PAUSED_KEY);
+  else if (isStarted(quiz)) localStorage.setItem(PAUSED_KEY, JSON.stringify(quiz));
+}
+
+const pausedQuiz = (): Quiz | undefined => {
+  const quiz = readQuiz(localStorage.getItem(PAUSED_KEY));
+  return quiz && resumeQuiz(quiz, getStore());
+};
+
+function continueQuiz() {
+  const quiz = pausedQuiz();
+  if (!quiz) return render();
+  // Another mode was chosen on the first screen since: the card starts afresh in it.
+  const same = quiz.mode === reviewMode;
+  go({ ...quiz, name: "review", mode: reviewMode, revealed: same && quiz.revealed, answer: same ? quiz.answer : undefined });
+}
+
+function continueButton(quiz: Quiz): string {
+  const list = quiz.listId ? getStore().lists.find((l) => l.id === quiz.listId)?.name : tr("All lists");
+  return `<button class="continue" data-act="continue"><span>▶ ${tr("Continue review")}</span>
+    <small>${esc(list)}${list ? " · " : ""}${tr("card {n} of {total}", { n: quiz.index + 1, total: quiz.queue.length })}</small></button>`;
+}
+
 function home(): string {
   const store = getStore();
   const learnt = learntWords(store).length;
   const signedOut = getSyncState().kind === "signedOut";
   const lists = store.lists;
+  const paused = pausedQuiz();
   return `${header("", false)}
   <main>
     ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
@@ -509,6 +539,7 @@ function home(): string {
     <div class="panel start">
       <h3>${tr("Review")}</h3>
       <p>${tr("{n} {n|word|words} to review, {learnt} learnt.", { n: activeWords(store).length, learnt })}</p>
+      ${paused ? continueButton(paused) : ""}
       <div class="modes" role="radiogroup" aria-label="${tr("Review mode")}">
         ${MODES.map(
           (m) => `<label class="mode${reviewMode === m.id ? " on" : ""}">
@@ -518,7 +549,7 @@ function home(): string {
           </label>`,
         ).join("")}
       </div>
-      <button data-act="review" ${activeWords(store).length ? "" : "disabled"}>${tr("Shuffle all lists")}</button>
+      <button ${paused ? `class="secondary"` : ""} data-act="review" ${activeWords(store).length ? "" : "disabled"}>${tr("Shuffle all lists")}</button>
     </div>
     <div class="lists-head"><h3>${tr("Lists")}</h3>${lists.length > 1 ? sortMenu("list", LIST_SORTS, listSort) : ""}<button class="secondary" data-act="newlist">＋ ${tr("New list")}</button></div>
     ${lists.length ? "" : `<p class="muted">${tr("No lists yet. Make one and add words by hand, or save words from Cambridge Dictionary with the Firefox extension.")}</p>`}
@@ -753,6 +784,7 @@ function settings(from?: View): string {
 }
 
 function render() {
+  if (view.name === "review") rememberQuiz(view);
   const focused = (document.activeElement as HTMLElement | null)?.dataset;
   const focusedPolish = focused?.polish ?? focused?.hint ?? focused?.context ?? (focused?.keep && (document.activeElement as HTMLInputElement).value ? "typing" : undefined);
   if (focusedPolish || isDraggingTone() || (view.name === "drafts" && isTypingInEditor())) return; // don't wipe what is being typed or dragged
@@ -930,6 +962,7 @@ app.addEventListener("click", (e) => {
     case "unscratch": return commit({ type: "removeScratch", at: now(), id: id! });
     case "list": return go({ name: "list", listId: id! });
     case "review": return startReview(id);
+    case "continue": return continueQuiz();
     case "reveal": return reveal();
     case "mode": {
       // Switch mode mid-review: same queue and position, the current card starts afresh.
