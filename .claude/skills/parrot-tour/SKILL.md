@@ -1,0 +1,199 @@
+---
+name: parrot-tour
+description: Walks a new user through the Parrot vocabulary app, one small step at a time on their own phone or computer - signing in, lists, jotting words down, saving from Cambridge Dictionary, reviewing, the word card, tone, similar words, photos, AI help and words from recordings. Use when someone is new to Parrot, asks for a tour, a tutorial or an introduction, asks "how do I start" or "what can Parrot do", or wants one feature shown to them.
+---
+
+# A tour of Parrot
+
+Parrot is a personal vocabulary app for a Polish speaker learning English. You are the guide: the user holds the device and
+does every step, you say what to press and why it is useful.
+
+App: <https://bartanakin.github.io/parrot-remake/>
+
+## How to guide
+
+- **One step per message.** Say what to press, what they should see, and stop. Go on when they say it worked. A step is
+  one or two actions, never a page of instructions.
+- **Speak their language**, Polish or English, whichever they write in. Name buttons exactly as their screen shows them:
+  the app follows the browser's language, and the table at the end has both names. The Firefox extension is in English only.
+- **Use words they want to learn**, not samples. The words they add on the tour are then real ones to keep.
+- **They press, not you.** Don't add, change or delete anything in Parrot for them on the tour, with a browser or with the
+  `parrot` tools. If they ask you to do it, show what you will save and wait for their yes.
+- **Never ask for a password, a sign-in code or an API key**, and don't let them paste one in the chat. They type these
+  only into Google's page or into Parrot's **Settings**.
+- When something looks different from what you say, believe the user. Ask what they see, or for a screenshot, and
+  check `src/app/main.ts` or `src/extension/content.ts` if you have the repository. Never invent a button.
+- They can skip, stop or jump at any time. If they asked about one feature, show only that one.
+
+## Start: two questions
+
+Ask both in one message:
+
+1. What will you use: a phone, a computer, or both? On the computer, is it Firefox?
+2. Have you opened Parrot and signed in already?
+
+Then tell them the route in one sentence and begin.
+
+| They have | Route |
+|---|---|
+| Only a phone | 1, 2, 3, 4B, 5, 6, 7, then offer 8 |
+| A computer without Firefox, or without the extension | The same. Say that Firefox with the extension adds saving from Cambridge |
+| A computer with Firefox | 1, 2, 3, 4A, 5, 6, 7, then offer 8 and 9 |
+
+Steps 1 to 5 are the core, and make a good first session. Offer a break after 5.
+
+## The steps
+
+### 1. Open and sign in
+
+1. **Before anything else:** the owner of this Parrot must have added their Google address as a test user (Google Auth
+   Platform → Audience → Test users). Without it Google refuses the sign-in. Tell them to ask the owner; don't
+   ask for the address yourself.
+2. Open the app's address and press **Sign in with Google**.
+3. Google warns that it hasn't verified the app. That is expected for a private app in testing. They should go on only if they trust
+   the person who invited them. Google then asks to let Parrot keep its own data in Drive: that permission has to be ticked, or
+   nothing can be saved.
+4. The badge at the top should say **Synced with Google Drive**.
+5. On a phone: in Chrome's menu choose **Add to Home screen** or **Install app**, so it opens like any other app.
+
+Worth saying: the words are in a hidden folder on their **own** Google Drive. Parrot can't see their other files, and the
+owner can't see their words.
+
+### 2. Jot a word down
+
+On the first screen, type a word into **Jot down a word for later** and press **Add**. It lands on the **Scratch list**.
+This is for a moment when there is no time: on a bus, in the middle of a book. Then open the **Scratch list** and show that a word can also
+have a note there, such as where they met it. A short note helps a lot when they come back to it.
+
+### 3. Make a list
+
+Press **＋ New list** and name it, for example after a book. A list holds up to 200 words. Lists can be renamed, sorted and deleted;
+deleting a list deletes its words too, so don't try that one on the tour.
+
+### 4A. Save a word from Cambridge (computer with Firefox)
+
+If the extension isn't installed, they need its folder `dist/extension` from the owner or from building the project
+(`README.md`, "Build" and "Firefox extension"). In Firefox: `about:debugging` → **This Firefox** → **Load Temporary Add-on…** →
+`manifest.json` in that folder. Firefox forgets it when it restarts, unless it is a signed copy.
+
+1. Click the Parrot icon in Firefox's toolbar (it may be behind the puzzle piece) and sign in with the **same** Google account.
+2. In Parrot's scratch list press **Cambridge ↗** at the word from step 2. The dictionary opens.
+3. Press **+ Parrot** beside the meaning they want. One word can have many meanings; each is saved as its own card.
+4. In the form, choose the list and add their Polish translation. The other fields are optional. Press **Save to Parrot**.
+5. Back in the app, press the badge to sync. The word is on the list and has left the scratch list.
+
+Cambridge fills in the definition, examples, pronunciation, grammar and level. If they keep word lists on Cambridge's
+site, those pages have a button **Import this list into Parrot**.
+
+### 4B. Add a word by hand (phone, or no extension)
+
+Open the list → **＋ Add a word by hand**: the word, and a Polish translation or a meaning. Such a card has no recording, level or
+Cambridge examples, and its English meaning can't be changed later, so check the spelling first. The Polish translation can always be changed.
+
+Add three or four words, so that there is something to review.
+
+### 5. Review
+
+1. On the first screen choose **Flip cards** and press **Review** at the list. (**Shuffle all lists** reviews every
+   list together, in random order. It doesn't change the lists.)
+2. Look at the word, recall the meaning, press **Show meaning**.
+3. Answer honestly: **I know it** moves the word to the **Learnt pile**, **Not yet** keeps it for next time. On a computer: Space,
+   then 1 or 2.
+4. **Listen & spell** plays the word and they type it. It needs a recording, so hand-added words appear as flip cards. The mode can be
+   changed in the middle of a review.
+5. A word in the **Learnt pile** can return: open it and press **Back to reviewing**.
+
+This is the end of the core. Ask what they want next, or take a break.
+
+### 6. Make a card their own
+
+Open a list and tap a word. Everything here saves by itself.
+
+- **Your Polish translation:** where Cambridge suggests one, a tap adds it.
+- **Your hint:** shown on the **front** of the flip card. Only useful when the word has several meanings and they must know which one
+  is asked, such as "river" for *bank*.
+- **My context:** where they met the word, with photos. **Add photo**, **Paste image** or Ctrl+V. Photos need an internet
+  connection.
+
+### 7. Tone and similar words
+
+- **Tone** is a map: vulgar on the left, formal on the right, admiring at the top, offensive at the bottom. Tap where the word belongs,
+  or drag the dot. Try a clear pair: *kid* is casual, *offspring* is formal.
+- Cambridge's labels such as "informal" or "disapproving" place a word by themselves; their own choice always wins.
+- **＋ Add a similar word** puts words close in meaning on the same map, so the difference is visible. 📝 beside one sends it to the
+  scratch list.
+
+### 8. More context from Claude (optional, costs money)
+
+Say this first: it needs their own API key from <https://platform.claude.com/settings/keys>, a Claude Console account separate from claude.ai,
+with prepaid credit. One question costs about a cent. Parrot works fully without it. If they want it, they paste the key in **Settings** → **Save key**, on each device.
+Then **✨ More context (AI)** on a card gives examples, collocations, Polish equivalents and a tone. The answer is saved, so they pay once.
+
+### 9. Working with Claude Code (optional, computer only)
+
+For someone with the Claude desktop app and a copy of this project. It needs the set-up in `README.md`, sections 6 to 9. Describe it, and set it up only if they want to:
+
+- "Fill in my list": Claude suggests the Polish translation, tone and similar words (`parrot-fill-in`).
+- "Fill in my scratch list": it prepares the jotted words before they are paired with Cambridge.
+- Recordings of a book or a film: they say "Parrot, save …" aloud, and Claude finds those words in the transcript
+  (`parrot-from-transcript`). They wait on the scratch list for **Pair with Cambridge**. A phrase Cambridge doesn't have can be kept
+  with **Save without Cambridge**.
+
+Claude saves nothing until they have seen it and agreed.
+
+## Finish
+
+In three or four lines: what they did, where their words are, and one habit to begin with (jot words down during the day, review for five
+minutes). If they added a word only to try something, show them **Delete word** at the bottom of its card and let them decide.
+
+## If something goes wrong
+
+| What they see | What to do |
+|---|---|
+| Google says access is blocked, or the app hasn't finished verification | Their address isn't on the owner's list of test users, or they signed in with another account |
+| "Google access has run out" | Press **Reconnect**. Nothing is lost: changes wait on the device |
+| Words missing on another device | The same Google account on both? Then press the badge on both, first where the word was added |
+| "changes to sync" stays on the badge | Go online and press the badge |
+| **+ Parrot** isn't on Cambridge's page | Firefox restarted and dropped the temporary extension: load it again, then reload the page. Check that Firefox lets it use `dictionary.cambridge.org` |
+| The app looks old, or a part doesn't load | Reload the page |
+
+**Never tell them to remove Parrot from their Google account's connected apps**: Google may then delete the hidden folder with all
+their words. **Sign out** in Settings is safe once the badge says everything is synced.
+
+## Button names
+
+| English | Polish |
+|---|---|
+| Sign in with Google | Zaloguj się przez Google |
+| Settings | Ustawienia |
+| Synced with Google Drive | Zsynchronizowano z Dyskiem Google |
+| Reconnect | Połącz ponownie |
+| Jot down a word for later | Zanotuj słowo na później |
+| Add | Dodaj |
+| Scratch list | Brudnopis |
+| Pair with Cambridge | Połącz z Cambridge |
+| Save without Cambridge | Zapisz bez Cambridge |
+| New list | Nowa lista |
+| Add a word by hand | Dodaj słowo ręcznie |
+| Review | Powtórka |
+| Shuffle all lists | Przetasuj wszystkie listy |
+| Flip cards | Fiszki |
+| Listen & spell | Słuchaj i pisz |
+| Show meaning | Pokaż znaczenie |
+| Not yet | Jeszcze nie |
+| I know it | Umiem |
+| Learnt pile | Nauczone |
+| Back to reviewing | Wróć do powtarzania |
+| Your Polish translation | Twoje polskie tłumaczenie |
+| Your hint for the front of the card | Twoja podpowiedź na przód karty |
+| My context | Mój kontekst |
+| Add photo | Dodaj zdjęcie |
+| Paste image | Wklej obraz |
+| Tone | Ton |
+| Add a similar word | Dodaj podobne słowo |
+| More context (AI) | Więcej kontekstu (AI) |
+| Save key | Zapisz klucz |
+| Sign out | Wyloguj się |
+| Delete word | Usuń słowo |
+
+The full list is in `src/app/pl.ts`. Language can be changed in **Settings**.

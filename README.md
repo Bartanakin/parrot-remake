@@ -30,7 +30,7 @@ flowchart TB
         ext["Firefox extension<br/>+ Parrot button"]
         subgraph pc["Claude Code on the PC"]
             direction TB
-            skills["Two skills<br/>from-transcript, fill-in"]
+            skills["Two skills for words<br/>from-transcript, fill-in"]
             table["Table in the right panel<br/>you correct and say yes"]
             mcp["MCP server<br/>reads and saves words"]
             skills --> table
@@ -95,6 +95,12 @@ flowchart LR
 ```
 
 GitHub holds only code. Your words, photos, keys and transcripts never go there.
+
+## New to Parrot?
+
+In Claude Code in this folder, ask “show me around Parrot”. Claude walks you through the app one small step at a time, on your phone or computer, in English or Polish. It uses `.claude/skills/parrot-tour/SKILL.md`.
+
+Without a copy of this project, give Claude (or another assistant that can open links) [the guide itself](https://raw.githubusercontent.com/Bartanakin/parrot-remake/master/.claude/skills/parrot-tour/SKILL.md) and ask it to guide you by it. The owner of the Google Cloud project has to add your Google account as a test user first.
 
 ## Data
 

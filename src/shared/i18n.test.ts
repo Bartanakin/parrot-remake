@@ -47,3 +47,12 @@ test("a text without a translation stays English, and values are put in untouche
   assert.equal(tr("{n} {n|change|changes} to sync", { n: 5 }), "5 changes to sync");
   assert.equal(tr("Added “{word}”", { word: "{n} $&" }), "Added “{n} $&”");
 });
+
+test("the tour skill names the buttons as the app does", () => {
+  const skill = readFileSync(join(src, "../.claude/skills/parrot-tour/SKILL.md"), "utf8");
+  const rows = [...skill.split("## Button names")[1].matchAll(/^\| (.+?) \| (.+?) \|\r?$/gm)].slice(1).map((m) => [m[1], m[2]]);
+  assert.ok(rows.length > 25);
+  const plain = (s: string) => s.replace("&amp;", "&").replace(" ↗", "");
+  const names = new Map(Object.entries(pl).map(([en, polish]) => [plain(en), plain(polish)]));
+  for (const [en, polish] of rows) assert.equal(names.get(en), polish, en);
+});
