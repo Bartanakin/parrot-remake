@@ -313,10 +313,10 @@ function toneSection(w: Word): string {
   const from = w.myTone ? tr("placed by you") : sources.map((s) => (s === "Claude" ? tr("suggested by Claude") : tr("from {source}", { source: s! }))).join(", ");
   const missing = t.formality === undefined ? tr("formality not known yet") : t.attitude === undefined ? tr("attitude not known yet") : "";
   const status = isPlaced(t)
-    ? `<b>${esc(toneText(t))}</b> <span class="muted">${from}${missing ? `; ${missing}` : ""}</span>`
+    ? `<span class="muted">${from}${missing ? `; ${missing}` : ""}</span>`
     : `<span class="muted">${tr("Not placed yet. Click where this word belongs, or use More context and Claude will suggest a place.")}</span>`;
   return `<section class="tone" data-tone-word="${esc(w.id)}">
-    <h4>🎨 ${tr("Tone")}</h4>
+    <h4>🎨 ${tr("Tone")}${isPlaced(t) ? ` <span class="tone-tag" style="--tone:${toneColour(t)}">${esc(toneText(t))}</span>` : ""}</h4>
     <div data-tone-map></div>
     <p class="tone-status">${status}
       ${w.myTone ? `<button class="link" data-act="resettone" data-id="${esc(w.id)}">${tr("Undo my placement")}</button>` : ""}

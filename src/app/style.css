@@ -140,8 +140,11 @@ label.button.secondary { border: 1px solid var(--green); color: var(--green); }
 .photo-buttons label.button { margin-top: 0; }
 .photo-buttons button.secondary { padding: 7px 14px; font-size: 14px; }
 .tone { margin: 14px 0; }
-.tone h4 { margin: 0 0 8px; }
+.tone h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; }
+/* The word's place on the map in words. The map's colour, darkened so that white text reads well on all of it. */
+.tone-tag { padding: 4px 14px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 74%, #000); color: #fff; font-size: 17px; font-weight: 700; }
 .tone-status { margin: 8px 0 14px; font-size: 14px; }
+.tone-status::first-letter { text-transform: uppercase; }
 .tone-status button.link { font-size: 14px; padding: 0; margin-left: 8px; }
 .tone-bubble-row { position: relative; height: 46px; }
 .tone-bubble { position: absolute; top: 0; z-index: 1; max-width: 100%; padding: 4px 14px; border: 2px solid; border-radius: 16px; background: var(--card); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
