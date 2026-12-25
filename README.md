@@ -10,9 +10,95 @@ Parrot has three parts that share one data file in your Google Drive:
 
 Lists hold up to 200 words. When one is full, the next word starts a new list.
 
+## How it all fits together
+
+Everything meets in one place: the hidden Parrot folder in your Google Drive. The parts never talk to each other directly.
+
+```mermaid
+flowchart TB
+    subgraph collect["1 · Where words come from"]
+        direction LR
+        notes["Your own notes<br/>typed in the app"]
+        cambridge["Cambridge Dictionary<br/>meanings, IPA, recordings"]
+        books["Reading aloud<br/>Google Recorder"]
+        films["Films on the PC<br/>OBS, then Whisper"]
+    end
+
+    subgraph parts["2 · The parts of Parrot"]
+        direction LR
+        app["Web app<br/>PC and Android"]
+        ext["Firefox extension<br/>+ Parrot button"]
+        subgraph pc["Claude Code on the PC"]
+            direction TB
+            skills["Two skills<br/>from-transcript, fill-in"]
+            table["Table in the right panel<br/>you correct and say yes"]
+            mcp["MCP server<br/>reads and saves words"]
+            skills --> table
+            table -->|"only after your yes"| mcp
+        end
+    end
+
+    drive[("3 · Google Drive<br/>hidden Parrot folder:<br/>words and photos")]
+
+    notes --> app
+    cambridge --> ext
+    books -->|transcript| pc
+    films -->|transcript| pc
+
+    app <-->|sync| drive
+    ext <-->|sync| drive
+    mcp <-->|"read and save"| drive
+
+    app <-->|"✨ More context"| api["Claude API<br/>your own key"]
+
+    classDef store fill:#1f7a5c,stroke:#145240,color:#ffffff
+    classDef mine fill:#dcefe7,stroke:#1f7a5c,color:#12332a
+    classDef outside fill:#eceff3,stroke:#8a94a3,color:#1f2733
+    classDef group fill:none,stroke:#8a94a3
+    class drive store
+    class collect,parts,pc group
+    class ext,app,skills,table,mcp mine
+    class cambridge,notes,books,films,api outside
+```
+
+A word from a note or a transcript waits on the **scratch list** in that same data file. **Pair with Cambridge** opens the dictionary, and saving the right meaning with the extension moves the word to a list.
+
+Behind the scenes, this is how the code reaches each part, and what lets it into your Drive:
+
+```mermaid
+flowchart LR
+    repo["GitHub repository<br/>code and skills"]
+    actions["GitHub Actions<br/>tests, then builds"]
+    pages["GitHub Pages<br/>hosts the web app"]
+    cdn["jsDelivr<br/>serves the table's code"]
+    table["Claude's table"]
+    google["Google Cloud project<br/>sign-in, Drive API"]
+
+    subgraph signed["Need your Google sign-in"]
+        app["Web app"]
+        ext["Firefox extension"]
+        mcp["MCP server"]
+    end
+
+    repo -->|"push to master"| actions --> pages --> app
+    repo -->|"built on the PC"| ext
+    repo -->|"runs on the PC"| mcp
+    repo -->|"version tag"| cdn --> table
+    signed --> google
+
+    classDef mine fill:#dcefe7,stroke:#1f7a5c,color:#12332a
+    classDef outside fill:#eceff3,stroke:#8a94a3,color:#1f2733
+    classDef group fill:none,stroke:#8a94a3
+    class app,ext,mcp,table mine
+    class repo,actions,pages,cdn,google outside
+    class signed group
+```
+
+GitHub holds only code. Your words, photos, keys and transcripts never go there.
+
 ## Data
 
-- One file, `parrot-data.json`, in the hidden **app data** folder of your Google Drive. Parrot can see only its own file, not the rest of your Drive.
+- One file, `parrot-data.json`, in the hidden **app data** folder of your Google Drive. Photos are separate files in the same folder. Parrot can see only its own files, not the rest of your Drive.
 - Each device keeps a local copy and a queue of changes. On sync it fetches the latest file, replays its queued changes on it, and saves it back. Two devices editing at the same time don't overwrite each other.
 - Your Anthropic API key stays in the browser where you typed it. It is never put in Google Drive.
 
