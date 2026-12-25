@@ -8,7 +8,7 @@ export const pl: Record<string, string> = {
   "Level (A1 → C2)": "Poziom (A1 → C2)",
   "Hardest first": "Od najtrudniejszych",
   "Name": "Nazwa",
-  "Most to review": "Najwięcej do powtórki",
+  "Most to learn": "Najwięcej do nauki",
   "New list": "Nowa lista",
   "Name of the new list": "Nazwa nowej listy",
   "New name for the list": "Nowa nazwa listy",
@@ -24,16 +24,20 @@ export const pl: Record<string, string> = {
   "No lists yet. Make one and add words by hand, or save words from Cambridge Dictionary with the Firefox extension.":
     "Nie ma jeszcze żadnej listy. Utwórz ją i dodaj słowa ręcznie albo zapisuj słowa ze słownika Cambridge za pomocą rozszerzenia do Firefoksa.",
   "This list is full ({n} words). Make a new one for more.": "Ta lista jest pełna ({n} słów). Na kolejne słowa utwórz nową.",
-  "{n} to review": "do powtórki: {n}",
-  "{n} {n|word|words} to review, {learnt} learnt.": "{n} {n|słowo|słowa|słów} do powtórki, nauczone: {learnt}.",
-  "Shuffle all lists": "Przetasuj wszystkie listy",
+  "{n} to learn": "do nauki: {n}",
+  "{n} {n|word|words} to learn, {learnt} learnt.": "{n} {n|słowo|słowa|słów} do nauki, nauczone: {learnt}.",
+  "Select all": "Zaznacz wszystkie",
+  "Select {name}": "Zaznacz: {name}",
+  "Start a quiz": "Rozpocznij quiz",
+  "{n} {n|list|lists}": "{n} {n|lista|listy|list}",
+  "{n} {n|word|words}": "{n} {n|słowo|słowa|słów}",
   "Back to lists": "Wróć do list",
   "Sign in with Google": "Zaloguj się przez Google",
   "Sign in with Google to load your words from Google Drive.": "Zaloguj się przez Google, aby wczytać słowa z Dysku Google.",
 
-  // Review
-  "Review": "Powtórka",
-  "Review mode": "Tryb powtórki",
+  // Quiz
+  "Quiz": "Quiz",
+  "Kind of quiz": "Rodzaj quizu",
   "Flip cards": "Fiszki",
   "See the word, recall the meaning": "Widzisz słowo, przypominasz sobie znaczenie",
   "Listen &amp; spell": "Słuchaj i pisz",
@@ -41,10 +45,9 @@ export const pl: Record<string, string> = {
   "Fill the gap": "Uzupełnij lukę",
   "Complete the example": "Uzupełniasz przykład",
   "Card {n} of {total}": "Karta {n} z {total}",
-  "Continue review": "Wróć do powtórki",
-  "All lists": "Wszystkie listy",
+  "Continue the quiz": "Kontynuuj quiz",
   "card {n} of {total}": "karta {n} z {total}",
-  "No words to review here.": "Nie ma tu słów do powtórki.",
+  "There are no words to learn here.": "Nie ma tu słów do nauki.",
   "No recording for this word, so it's a flip card.": "To słowo nie ma nagrania, więc pokazuję je jako fiszkę.",
   "Listen and type the word.": "Posłuchaj i wpisz słowo.",
   "Play": "Odtwórz",
@@ -64,7 +67,7 @@ export const pl: Record<string, string> = {
   "{n} of {total} moved to the learnt pile.": "Przeniesione do nauczonych: {n} z {total}.",
   "Learnt pile": "Nauczone",
   "Words you mark “I know it” land here.": "Tu trafiają słowa oznaczone „Umiem”.",
-  "Back to reviewing": "Wróć do powtarzania",
+  "Learn it again": "Ucz się znowu",
 
   // A word's card
   "Add": "Dodaj",
@@ -236,7 +239,7 @@ export const pl: Record<string, string> = {
 
   // Settings, sign-in and syncing
   "Settings": "Ustawienia",
-  "Back to your review": "Wróć do powtórki",
+  "Back to the quiz": "Wróć do quizu",
   "Back to your page": "Wróć do poprzedniej strony",
   "For menus and messages, on this device. Your words stay as they are.": "Dotyczy menu i komunikatów na tym urządzeniu. Twoje słowa się nie zmienią.",
   "Your words are kept in a hidden Parrot file in your Google Drive, so the PC, the phone and the Firefox extension all see the same lists.":

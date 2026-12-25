@@ -28,7 +28,7 @@ applyLanguage();
 type Mode = "flip" | "listen" | "gap";
 type View =
   | { name: "home" }
-  | { name: "review"; listId?: string; mode: Mode; queue: string[]; index: number; revealed: boolean; known: number; answer?: string }
+  | { name: "review"; listIds?: string[]; mode: Mode; queue: string[]; index: number; revealed: boolean; known: number; answer?: string }
   | { name: "learnt" }
   | { name: "scratch" }
   | { name: "drafts" }
@@ -54,7 +54,7 @@ const WORD_SORTS = {
   level: msg("Level (A1 → C2)"),
   hardest: msg("Hardest first"),
 } as const;
-const LIST_SORTS = { newest: msg("Newest first"), oldest: msg("Oldest first"), name: msg("Name"), todo: msg("Most to review") } as const;
+const LIST_SORTS = { newest: msg("Newest first"), oldest: msg("Oldest first"), name: msg("Name"), todo: msg("Most to learn") } as const;
 type WordSort = keyof typeof WORD_SORTS;
 type ListSort = keyof typeof LIST_SORTS;
 let wordSort = (localStorage.getItem("parrot.sort") as WordSort | null) ?? "az";
@@ -520,9 +520,42 @@ function continueQuiz() {
 }
 
 function continueButton(quiz: Quiz): string {
-  const list = quiz.listId ? getStore().lists.find((l) => l.id === quiz.listId)?.name : tr("All lists");
-  return `<button class="continue" data-act="continue"><span>▶ ${tr("Continue review")}</span>
+  const lists = getStore().lists.filter((l) => quiz.listIds?.includes(l.id));
+  const list = lists.length > 1 ? tr("{n} {n|list|lists}", { n: lists.length }) : lists[0]?.name;
+  return `<button class="continue" data-act="continue"><span>▶ ${tr("Continue the quiz")}</span>
     <small>${esc(list)}${list ? " · " : ""}${tr("card {n} of {total}", { n: quiz.index + 1, total: quiz.queue.length })}</small></button>`;
+}
+
+/** Lists ticked for a review together, remembered on this device. */
+const picked = new Set<string>(JSON.parse(localStorage.getItem("parrot.picked") ?? "[]"));
+
+/** Lists with something to review: only these can be ticked. */
+function pickable(): WordList[] {
+  const store = getStore();
+  const waiting = new Set(activeWords(store).map((w) => w.listId));
+  return store.lists.filter((l) => waiting.has(l.id));
+}
+
+/** One tick for all lists, what is ticked, and the review of just those. */
+function pickBar(): string {
+  const can = pickable();
+  const on = can.filter((l) => picked.has(l.id));
+  const words = activeWords(getStore()).filter((w) => on.some((l) => l.id === w.listId)).length;
+  return `<div class="pick-bar">
+    <label><input type="checkbox" data-pick="all" ${on.length && on.length === can.length ? "checked" : ""} ${can.length ? "" : "disabled"} ${on.length && on.length < can.length ? "data-some" : ""} />
+      ${on.length ? `${tr("{n} {n|list|lists}", { n: on.length })} · ${tr("{n} {n|word|words}", { n: words })}` : tr("Select all")}</label>
+    <button data-act="reviewpicked" ${on.length ? "" : "disabled"}>${tr("Start a quiz")}</button>
+  </div>`;
+}
+
+function pick(id: string, on: boolean) {
+  for (const l of id === "all" ? pickable() : [{ id }]) {
+    if (on) picked.add(l.id);
+    else picked.delete(l.id);
+  }
+  localStorage.setItem("parrot.picked", JSON.stringify([...picked]));
+  render();
+  app.querySelector<HTMLInputElement>(`[data-pick="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 
 function home(): string {
@@ -537,10 +570,10 @@ function home(): string {
     ${signedOut ? `<div class="panel"><p>${tr("Sign in with Google to load your words from Google Drive.")}</p><button data-act="signin">${tr("Sign in with Google")}</button></div>` : ""}
     ${jotForm()}
     <div class="panel start">
-      <h3>${tr("Review")}</h3>
-      <p>${tr("{n} {n|word|words} to review, {learnt} learnt.", { n: activeWords(store).length, learnt })}</p>
+      <h3>${tr("Quiz")}</h3>
+      <p>${tr("{n} {n|word|words} to learn, {learnt} learnt.", { n: activeWords(store).length, learnt })}</p>
       ${paused ? continueButton(paused) : ""}
-      <div class="modes" role="radiogroup" aria-label="${tr("Review mode")}">
+      <div class="modes" role="radiogroup" aria-label="${tr("Kind of quiz")}">
         ${MODES.map(
           (m) => `<label class="mode${reviewMode === m.id ? " on" : ""}">
             <input type="radio" name="mode" value="${m.id}" ${reviewMode === m.id ? "checked" : ""}>
@@ -549,9 +582,9 @@ function home(): string {
           </label>`,
         ).join("")}
       </div>
-      <button ${paused ? `class="secondary"` : ""} data-act="review" ${activeWords(store).length ? "" : "disabled"}>${tr("Shuffle all lists")}</button>
     </div>
     <div class="lists-head"><h3>${tr("Lists")}</h3>${lists.length > 1 ? sortMenu("list", LIST_SORTS, listSort) : ""}<button class="secondary" data-act="newlist">＋ ${tr("New list")}</button></div>
+    ${lists.length > 1 ? pickBar() : ""}
     ${lists.length ? "" : `<p class="muted">${tr("No lists yet. Make one and add words by hand, or save words from Cambridge Dictionary with the Firefox extension.")}</p>`}
     <ul class="lists">
       ${sortLists(store, lists)
@@ -559,9 +592,10 @@ function home(): string {
           const all = wordsInList(store, l.id);
           const todo = all.filter((w) => !w.learntAt).length;
           return `<li data-tile="${esc(l.id)}">
-            <button class="link listname" data-act="list" data-id="${esc(l.id)}">${esc(l.name)}</button>
-            <span class="muted">${tr("{n} to review", { n: todo })} · ${all.length}/200</span>
-            <button class="secondary" data-act="review" data-id="${esc(l.id)}" ${todo ? "" : "disabled"}>${tr("Review")}</button>
+            ${lists.length > 1 ? `<input type="checkbox" data-pick="${esc(l.id)}" ${todo && picked.has(l.id) ? "checked" : ""} ${todo ? "" : "disabled"} aria-label="${tr("Select {name}", { name: esc(l.name) })}" />` : ""}
+            <div><button class="link listname" data-act="list" data-id="${esc(l.id)}">${esc(l.name)}</button>
+              <span class="muted">${tr("{n} to learn", { n: todo })} · ${all.length}/200</span></div>
+            <button class="secondary" data-act="review" data-id="${esc(l.id)}" ${todo ? "" : "disabled"}>${tr("Start a quiz")}</button>
           </li>`;
         })
         .join("")}
@@ -574,7 +608,7 @@ function home(): string {
 function review(v: Extract<View, { name: "review" }>): string {
   const w = getStore().words[v.queue[v.index]];
   if (!w) {
-    return `${header(tr("Review"))}
+    return `${header(tr("Quiz"))}
       <main class="done"><h3>${tr("Done!")}</h3>
       <p>${tr("{n} of {total} moved to the learnt pile.", { n: v.known, total: v.queue.length })}</p>
       <button data-act="home">${tr("Back to lists")}</button></main>`;
@@ -611,7 +645,7 @@ function review(v: Extract<View, { name: "review" }>): string {
   }
   return `${header(tr("Card {n} of {total}", { n: v.index + 1, total: v.queue.length }))}
   <main>
-    <div class="mode-switch" role="radiogroup" aria-label="${tr("Review mode")}">
+    <div class="mode-switch" role="radiogroup" aria-label="${tr("Kind of quiz")}">
       ${MODES.map((m) => `<button class="${v.mode === m.id ? "on" : ""}" role="radio" aria-checked="${v.mode === m.id}" data-act="mode" data-mode="${m.id}">${m.icon} ${tr(m.label)}</button>`).join("")}
     </div>
     <article class="card">
@@ -649,7 +683,7 @@ function wordRows(words: Word[], learnt: boolean): string {
     .map(
       (w) => `<li data-tile="${esc(w.id)}"><details data-word="${esc(w.id)}" ${openWords.has(w.id) ? "open" : ""}><summary><b>${esc(w.headword)}</b> <span class="muted">${esc(w.pos)} — ${esc(w.myPolish ?? w.definition)}</span>${toneChip(w)}</summary>
         <div class="prons">${pronButtons(w)}</div>${cardBack(w)}
-        ${learnt ? `<button class="secondary" data-act="unlearn" data-id="${esc(w.id)}">${tr("Back to reviewing")}</button>` : ""}
+        ${learnt ? `<button class="secondary" data-act="unlearn" data-id="${esc(w.id)}">${tr("Learn it again")}</button>` : ""}
         <button class="link danger" data-act="delete" data-id="${esc(w.id)}">${tr("Delete word")}</button>
       </details></li>`,
     )
@@ -760,7 +794,7 @@ function scratchView(): string {
 function settings(from?: View): string {
   const s = getSyncState();
   return `${header(tr("Settings"))}<main>
-    ${from ? `<p><button class="link" data-act="back">← ${from.name === "review" ? tr("Back to your review") : tr("Back to your page")}</button></p>` : ""}
+    ${from ? `<p><button class="link" data-act="back">← ${from.name === "review" ? tr("Back to the quiz") : tr("Back to your page")}</button></p>` : ""}
     <div class="panel">
       <label class="sort">🌐 Language / Język <select data-language>
         <option value="en" ${language() === "en" ? "selected" : ""}>English</option>
@@ -802,6 +836,8 @@ function render() {
     : view.name === "drafts" ? draftsView()
     : settings(view.from);
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
+  // A half-filled box: some lists are ticked, not all. HTML has no attribute for it.
+  for (const box of app.querySelectorAll<HTMLInputElement>("input[data-some]")) box.indeterminate = true;
   showPhotos();
   showTones();
   if (view.name === "drafts") showEditor(app.querySelector(".draft-edit"));
@@ -812,11 +848,11 @@ function render() {
 
 /* ---------------- actions ---------------- */
 
-function startReview(listId?: string) {
+function startReview(listIds: string[]) {
   const mode = reviewMode;
-  const words = activeWords(getStore(), listId);
-  if (!words.length) return alert(tr("No words to review here."));
-  go({ name: "review", listId, mode, queue: shuffle(words).map((w) => w.id), index: 0, revealed: false, known: 0 });
+  const words = activeWords(getStore()).filter((w) => listIds.includes(w.listId));
+  if (!words.length) return alert(tr("There are no words to learn here."));
+  go({ name: "review", listIds, mode, queue: shuffle(words).map((w) => w.id), index: 0, revealed: false, known: 0 });
 }
 
 function reveal() {
@@ -961,7 +997,8 @@ app.addEventListener("click", (e) => {
     }
     case "unscratch": return commit({ type: "removeScratch", at: now(), id: id! });
     case "list": return go({ name: "list", listId: id! });
-    case "review": return startReview(id);
+    case "review": return startReview([id!]);
+    case "reviewpicked": return startReview(pickable().map((l) => l.id).filter((l) => picked.has(l)));
     case "continue": return continueQuiz();
     case "reveal": return reveal();
     case "mode": {
@@ -1056,6 +1093,7 @@ app.addEventListener("change", (e) => {
     const w = getStore().words[input.dataset.hint];
     if (w && (w.myHint ?? "") !== input.value.trim()) commit({ type: "setHint", at: now(), wordId: w.id, text: input.value });
   }
+  if (input.dataset.pick) return pick(input.dataset.pick, input.checked);
   if (input.name === "mode") {
     reviewMode = input.value as Mode;
     localStorage.setItem("parrot.mode", reviewMode);

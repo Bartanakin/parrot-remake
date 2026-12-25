@@ -2,8 +2,8 @@ import type { Store } from "./types.ts";
 
 /** A review as it stands: `index` is the card you are on, `known` how many moved to the learnt pile. */
 export interface Quiz {
-  /** Not set: all lists together. */
-  listId?: string;
+  /** The lists the words come from. */
+  listIds?: string[];
   mode: string;
   queue: string[];
   index: number;

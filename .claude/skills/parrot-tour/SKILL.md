@@ -1,6 +1,6 @@
 ---
 name: parrot-tour
-description: Walks a new user through the Parrot vocabulary app, one small step at a time on their own phone or computer - signing in, lists, jotting words down, saving from Cambridge Dictionary, reviewing, the word card, tone, similar words, photos, AI help and words from recordings. Use when someone is new to Parrot, asks for a tour, a tutorial or an introduction, asks "how do I start" or "what can Parrot do", or wants one feature shown to them.
+description: Walks a new user through the Parrot vocabulary app, one small step at a time on their own phone or computer - signing in, lists, jotting words down, saving from Cambridge Dictionary, quizzes, the word card, tone, similar words, photos, AI help and words from recordings. Use when someone is new to Parrot, asks for a tour, a tutorial or an introduction, asks "how do I start" or "what can Parrot do", or wants one feature shown to them.
 ---
 
 # A tour of Parrot
@@ -90,20 +90,20 @@ site, those pages have a button **Import this list into Parrot**.
 Open the list → **＋ Add a word by hand**: the word, and a Polish translation or a meaning. Such a card has no recording, level or
 Cambridge examples, and its English meaning can't be changed later, so check the spelling first. The Polish translation can always be changed.
 
-Add three or four words, so that there is something to review.
+Add three or four words, so that there is something to learn.
 
-### 5. Review
+### 5. Take a quiz
 
-1. On the first screen choose **Flip cards** and press **Review** at the list. (**Shuffle all lists** reviews every
-   list together, in random order. It doesn't change the lists.)
+1. On the first screen choose **Flip cards** and press **Start a quiz** at the list. (With two or more lists, tick the ones to
+   learn together, or the box above them for all, and press **Start a quiz** above the lists. The words come in random order.)
 2. Look at the word, recall the meaning, press **Show meaning**.
 3. Answer honestly: **I know it** moves the word to the **Learnt pile**, **Not yet** keeps it for next time. On a computer: Space,
    then 1 or 2.
 4. **Listen & spell** plays the word and they type it. It needs a recording, so hand-added words appear as flip cards. The mode can be
-   changed in the middle of a review.
-5. They can leave at any card with **← Lists**. The first screen then shows **Continue review**, which returns to the same card, even
+   changed in the middle of a quiz.
+5. They can leave at any card with **← Lists**. The first screen then shows **Continue the quiz**, which returns to the same card, even
    after closing the app. Parrot remembers one quiz, on that device; answering or turning a card in a new quiz replaces it.
-6. A word in the **Learnt pile** can return: open it and press **Back to reviewing**.
+6. A word in the **Learnt pile** can return: open it and press **Learn it again**.
 
 This is the end of the core. Ask what they want next, or take a break.
 
@@ -145,7 +145,7 @@ Claude saves nothing until they have seen it and agreed.
 
 ## Finish
 
-In three or four lines: what they did, where their words are, and one habit to begin with (jot words down during the day, review for five
+In three or four lines: what they did, where their words are, and one habit to begin with (jot words down during the day, take a quiz for five
 minutes). If they added a word only to try something, show them **Delete word** at the bottom of its card and let them decide.
 
 ## If something goes wrong
@@ -177,16 +177,16 @@ their words. **Sign out** in Settings is safe once the badge says everything is 
 | Save without Cambridge | Zapisz bez Cambridge |
 | New list | Nowa lista |
 | Add a word by hand | Dodaj słowo ręcznie |
-| Review | Powtórka |
-| Continue review | Wróć do powtórki |
-| Shuffle all lists | Przetasuj wszystkie listy |
+| Start a quiz | Rozpocznij quiz |
+| Continue the quiz | Kontynuuj quiz |
+| Select all | Zaznacz wszystkie |
 | Flip cards | Fiszki |
 | Listen & spell | Słuchaj i pisz |
 | Show meaning | Pokaż znaczenie |
 | Not yet | Jeszcze nie |
 | I know it | Umiem |
 | Learnt pile | Nauczone |
-| Back to reviewing | Wróć do powtarzania |
+| Learn it again | Ucz się znowu |
 | Your Polish translation | Twoje polskie tłumaczenie |
 | Your hint for the front of the card | Twoja podpowiedź na przód karty |
 | My context | Mój kontekst |
