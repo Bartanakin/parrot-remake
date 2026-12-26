@@ -61,9 +61,9 @@ owner can't see their words.
 
 ### 2. Jot a word down
 
-On the first screen, type a word into **Jot down a word for later** and press **Add**. It lands on the **Scratch list**.
-This is for a moment when there is no time: on a bus, in the middle of a book. Then open the **Scratch list** and show that a word can also
-have a note there, such as where they met it. A short note helps a lot when they come back to it.
+On the first screen, type a word into **Jot down a word for later**, add a note beside it if they like, such as where they met the word, and press
+**Add**. It lands on the **Scratch list**. This is for a moment when there is no time: on a bus, in the middle of a book. A short
+note helps a lot when they come back to it. Then open the **Scratch list** to see it there.
 
 ### 3. Make a list
 

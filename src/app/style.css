@@ -127,6 +127,7 @@ input[data-pick] { width: 20px; height: 20px; margin: 0; flex: none; accent-colo
 input[data-pick]:disabled { cursor: default; }
 .jot { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
 .jot input { flex: 1 1 180px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.jot input:placeholder-shown { text-overflow: ellipsis; }
 .jot input:focus { outline: 2px solid var(--green); outline-offset: 0; }
 .by-hand { margin: 0 0 14px; }
 .by-hand summary { margin-bottom: 10px; color: var(--green); font-weight: 600; cursor: pointer; }

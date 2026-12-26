@@ -747,6 +747,7 @@ function learntView(): string {
 function jotForm(): string {
   return `<form class="jot" data-form="jot">
     <input name="text" data-keep="1" autocomplete="off" autocapitalize="off" placeholder="📝 ${tr("Jot down a word for later")}" aria-label="${tr("Word or phrase to look up later")}" />
+    <input name="note" data-keep="1" autocomplete="off" placeholder="${tr("Note (optional), e.g. where you saw it")}" aria-label="${tr("Note")}" />
     <button type="submit" class="secondary">${tr("Add")}</button>
   </form>`;
 }
@@ -819,10 +820,14 @@ function settings(from?: View): string {
   </main>`;
 }
 
+/** Something is typed in one of the form's fields, perhaps not in the one you are in now. */
+const isFilledIn = (form: HTMLFormElement | null) => [...(form?.querySelectorAll<HTMLInputElement>("[data-keep]") ?? [])].some((i) => i.value);
+const jotFields = () => [...app.querySelectorAll<HTMLInputElement>('[data-form="jot"] input')];
+
 function render() {
   if (view.name === "review") rememberQuiz(view);
   const focused = (document.activeElement as HTMLElement | null)?.dataset;
-  const focusedPolish = focused?.polish ?? focused?.hint ?? focused?.context ?? (focused?.keep && (document.activeElement as HTMLInputElement).value ? "typing" : undefined);
+  const focusedPolish = focused?.polish ?? focused?.hint ?? focused?.context ?? (focused?.keep && isFilledIn((document.activeElement as HTMLInputElement).form) ? "typing" : undefined);
   if (focusedPolish || isDraggingTone() || (view.name === "drafts" && isTypingInEditor())) return; // don't wipe what is being typed or dragged
   // Arrow keys on the tone map: keep the focus on the same word's dot.
   const toneFocus = document.activeElement?.classList.contains("tone-dot")
@@ -837,7 +842,9 @@ function render() {
     : view.name === "scratch" ? scratchView()
     : view.name === "drafts" ? draftsView()
     : settings(view.from);
+  const jotted = new Map(jotFields().map((i) => [i.name, i.value]));
   app.innerHTML = page + floatingQuiz();
+  for (const i of jotFields()) i.value = jotted.get(i.name) ?? "";
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
   // A half-filled box: some lists are ticked, not all. HTML has no attribute for it.
   for (const box of app.querySelectorAll<HTMLInputElement>("input[data-some]")) box.indeterminate = true;
