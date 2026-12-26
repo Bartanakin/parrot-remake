@@ -97,13 +97,13 @@ Add three or four words, so that there is something to learn.
 
 ### 5. Take a quiz
 
-1. On the first screen choose **Flip cards** and press **Start a quiz** at the list. (With two or more lists, tick the ones to
+1. On **Home** press **Start a quiz** at the list. It begins with **Flip cards** unless they chose otherwise. (With two or more lists, tick the ones to
    learn together, or the box above them for all, and press **Start a quiz** above the lists. The words come in random order.)
 2. Look at the word, recall the meaning, press **Show meaning**.
 3. Answer honestly: **I know it** moves the word to the **Learnt pile**, **Not yet** keeps it for next time. On a computer: Space,
    then 1 or 2.
-4. **Listen & spell** plays the word and they type it. It needs a recording, so hand-added words appear as flip cards. The mode can be
-   changed in the middle of a quiz.
+4. **Listen & spell** plays the word and they type it. It needs a recording, so hand-added words appear as flip cards. They switch
+   between the two at the top of any card, or in **Settings**.
 5. They can leave at any card with **← Lists**. A floating **Continue the quiz** button then stays at the bottom of the app and returns to the
    same card, even after closing the app; ✕ beside it ends the quiz. Parrot remembers one quiz, on that device; answering or turning a card in a new quiz replaces it.
 6. A word in the **Learnt pile** can return: open it and press **Learn it again**.

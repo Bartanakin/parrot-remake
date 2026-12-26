@@ -534,7 +534,7 @@ const pausedQuiz = (): Quiz | undefined => {
 function continueQuiz() {
   const quiz = pausedQuiz();
   if (!quiz) return render();
-  // Another mode was chosen on the first screen since: the card starts afresh in it.
+  // Another mode was chosen in Settings since: the card starts afresh in it.
   const same = quiz.mode === reviewMode;
   go({ ...quiz, name: "review", mode: reviewMode, revealed: same && quiz.revealed, answer: same ? quiz.answer : undefined });
 }
@@ -592,20 +592,8 @@ function home(): string {
     ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
     ${signedOut ? `<div class="panel"><p>${tr("Sign in with Google to load your words from Google Drive.")}</p><button data-act="signin">${tr("Sign in with Google")}</button></div>` : ""}
     ${jotForm()}
-    <div class="panel start">
-      <h3>${tr("Quiz")}</h3>
-      <p>${tr("{n} {n|word|words} to learn, {learnt} learnt.", { n: activeWords(store).length, learnt })}</p>
-      <div class="modes" role="radiogroup" aria-label="${tr("Kind of quiz")}">
-        ${MODES.map(
-          (m) => `<label class="mode${reviewMode === m.id ? " on" : ""}">
-            <input type="radio" name="mode" value="${m.id}" ${reviewMode === m.id ? "checked" : ""}>
-            <span class="mode-icon" aria-hidden="true">${m.icon}</span>
-            <span><b>${tr(m.label)}</b><small>${tr(m.hint)}</small></span>
-          </label>`,
-        ).join("")}
-      </div>
-    </div>
     <div class="lists-head"><h3>${tr("Lists")}</h3>${lists.length > 1 ? sortMenu("list", LIST_SORTS, listSort) : ""}<button class="secondary" data-act="newlist">＋ ${tr("New list")}</button></div>
+    ${lists.length ? `<p class="muted totals">${tr("{n} {n|word|words} to learn, {learnt} learnt.", { n: activeWords(store).length, learnt })}</p>` : ""}
     ${lists.length > 1 ? pickBar() : ""}
     ${lists.length ? "" : `<p class="muted">${tr("No lists yet. Make one and add words by hand, or save words from Cambridge Dictionary with the Firefox extension.")}</p>`}
     <ul class="lists">
@@ -816,6 +804,19 @@ function settings(from?: View): string {
   const s = getSyncState();
   return `${header(`<h2>${tr("Settings")}</h2>`)}<main>
     ${from ? `<p><button class="link" data-act="back">← ${from.name === "review" ? tr("Back to the quiz") : tr("Back to your page")}</button></p>` : ""}
+    <div class="panel">
+      <h3>${tr("Kind of quiz")}</h3>
+      <div class="modes" role="radiogroup" aria-label="${tr("Kind of quiz")}">
+        ${MODES.map(
+          (m) => `<label class="mode${reviewMode === m.id ? " on" : ""}">
+            <input type="radio" name="mode" value="${m.id}" ${reviewMode === m.id ? "checked" : ""}>
+            <span class="mode-icon" aria-hidden="true">${m.icon}</span>
+            <span><b>${tr(m.label)}</b><small>${tr(m.hint)}</small></span>
+          </label>`,
+        ).join("")}
+      </div>
+      <p class="muted">${tr("You can also change it at the top of any card during a quiz.")}</p>
+    </div>
     <div class="panel">
       <label class="sort">🌐 Language / Język <select data-language>
         <option value="en" ${language() === "en" ? "selected" : ""}>English</option>
@@ -1135,6 +1136,7 @@ app.addEventListener("change", (e) => {
     reviewMode = input.value as Mode;
     localStorage.setItem("parrot.mode", reviewMode);
     render();
+    app.querySelector<HTMLInputElement>('input[name="mode"]:checked')?.focus({ preventScroll: true });
   }
 });
 

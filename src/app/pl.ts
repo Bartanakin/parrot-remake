@@ -41,6 +41,7 @@ export const pl: Record<string, string> = {
   // Quiz
   "Quiz": "Quiz",
   "Kind of quiz": "Rodzaj quizu",
+  "You can also change it at the top of any card during a quiz.": "Możesz go też zmienić u góry każdej karty w trakcie quizu.",
   "Flip cards": "Fiszki",
   "See the word, recall the meaning": "Widzisz słowo, przypominasz sobie znaczenie",
   "Listen &amp; spell": "Słuchaj i pisz",
