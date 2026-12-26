@@ -59,6 +59,9 @@ Steps 1 to 5 are the core, and make a good first session. Offer a break after 5.
 Worth saying: the words are in a hidden folder on their **own** Google Drive. Parrot can't see their other files, and the
 owner can't see their words.
 
+The bar with **Home**, **Scratch list**, **Learnt** and **Settings** is at the bottom on a phone and at the top on a computer. It hides
+during a quiz.
+
 ### 2. Jot a word down
 
 On the first screen, type a word into **Jot down a word for later**, add a note beside it if they like, such as where they met the word, and press
@@ -167,6 +170,8 @@ their words. **Sign out** in Settings is safe once the badge says everything is 
 | English | Polish |
 |---|---|
 | Sign in with Google | Zaloguj się przez Google |
+| Home | Start |
+| Learnt | Nauczone |
 | Settings | Ustawienia |
 | Synced with Google Drive | Zsynchronizowano z Dyskiem Google |
 | Reconnect | Połącz ponownie |

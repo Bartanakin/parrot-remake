@@ -2,6 +2,9 @@
 export const pl: Record<string, string> = {
   // Lists and the home screen
   "Lists": "Listy",
+  "Home": "Start",
+  "Learnt": "Nauczone",
+  "Navigation": "Nawigacja",
   "Sort": "Sortuj",
   "Newest first": "Od najnowszych",
   "Oldest first": "Od najstarszych",

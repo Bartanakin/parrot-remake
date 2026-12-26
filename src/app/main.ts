@@ -144,6 +144,7 @@ const placeKey = (v: View) => `${v.name}|${"listId" in v ? v.listId : ""}`;
 
 /** Going back returns you to the tile you left; a page you open starts at the top. */
 function go(next: View) {
+  (document.activeElement as HTMLElement | null)?.blur(); // saves what is being typed, which would also hold up the redraw
   const back = DEPTH[next.name] < DEPTH[view.name];
   places.set(placeKey(view), placeNow());
   view = next;
@@ -176,13 +177,32 @@ function syncBadge(): string {
   return `<button class="badge badge-${s.kind}" data-act="sync" title="${tr("Sync now")}">${esc(text)}</button>`;
 }
 
-function header(title: string, back = true): string {
+/** The pages in the navigation bar. A list belongs to Home. */
+const PLACES = [
+  { name: "home", icon: "🏠", label: msg("Home") },
+  { name: "scratch", icon: "📝", label: msg("Scratch list") },
+  { name: "learnt", icon: "📦", label: msg("Learnt") },
+  { name: "settings", icon: "⚙️", label: msg("Settings") },
+] as const;
+
+/** At the bottom on a phone, at the top on a wider screen. Not during a quiz or while editing: those have their own buttons there. */
+function navigation(): string {
+  if (view.name === "review" || view.name === "drafts") return "";
+  const here = view.name === "list" ? "home" : view.name;
+  const count: Record<string, number> = { scratch: scratchItems(getStore()).length, learnt: learntWords(getStore()).length };
+  return `<nav aria-label="${tr("Navigation")}"><span class="brand">🦜 Parrot</span>${PLACES.map(
+    (p) => `<button data-act="${p.name}" ${p.name === here ? `aria-current="page"` : ""}><i aria-hidden="true">${p.icon}</i>
+      <span>${tr(p.label)}${count[p.name] ? ` <small>${count[p.name]}</small>` : ""}</span></button>`,
+  ).join("")}</nav>`;
+}
+
+/** `back`: this page isn't in the navigation bar, so it needs a way to your lists. */
+function header(title: string, back = false): string {
   return `<header>
-    ${back ? `<button class="link" data-act="home">← ${tr("Lists")}</button>` : `<h1>🦜 Parrot</h1>`}
-    ${back ? `<h2>${esc(title)}</h2>` : ""}
+    ${back ? `<button class="link" data-act="home">← ${tr("Lists")}</button>` : ""}
+    ${title}
     <span class="spacer"></span>
     ${syncBadge()}
-    ${back ? "" : `<button class="icon" data-act="settings" title="${tr("Settings")}">⚙</button>`}
   </header>${getSyncState().kind === "expired" ? expiredNotice() : ""}`;
 }
 
@@ -567,7 +587,7 @@ function home(): string {
   const learnt = learntWords(store).length;
   const signedOut = getSyncState().kind === "signedOut";
   const lists = store.lists;
-  return `${header("", false)}
+  return `${header(`<h1><span class="narrow">🦜 Parrot</span><span class="wide">${tr("Home")}</span></h1>`)}
   <main>
     ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
     ${signedOut ? `<div class="panel"><p>${tr("Sign in with Google to load your words from Google Drive.")}</p><button data-act="signin">${tr("Sign in with Google")}</button></div>` : ""}
@@ -602,15 +622,13 @@ function home(): string {
         })
         .join("")}
     </ul>
-    <p class="piles"><button class="link" data-act="scratch">📝 ${tr("Scratch list")} (${scratchItems(store).length})</button>
-       <button class="link" data-act="learnt">📦 ${tr("Learnt pile")} (${learnt})</button></p>
   </main>`;
 }
 
 function review(v: Extract<View, { name: "review" }>): string {
   const w = getStore().words[v.queue[v.index]];
   if (!w) {
-    return `${header(tr("Quiz"))}
+    return `${header(`<h2>${tr("Quiz")}</h2>`, true)}
       <main class="done"><h3>${tr("Done!")}</h3>
       <p>${tr("{n} of {total} moved to the learnt pile.", { n: v.known, total: v.queue.length })}</p>
       <button data-act="home">${tr("Back to lists")}</button></main>`;
@@ -645,7 +663,7 @@ function review(v: Extract<View, { name: "review" }>): string {
     const ok = v.answer.trim().toLowerCase() === w.headword.toLowerCase();
     check = `<p class="${ok ? "ok" : "error"}">${ok ? `✓ ${tr("Correct spelling")}` : `✗ ${tr("You typed “{answer}”", { answer: esc(v.answer) })}`}</p>`;
   }
-  return `${header(tr("Card {n} of {total}", { n: v.index + 1, total: v.queue.length }))}
+  return `${header(`<h2>${tr("Card {n} of {total}", { n: v.index + 1, total: v.queue.length })}</h2>`, true)}
   <main>
     <div class="mode-switch" role="radiogroup" aria-label="${tr("Kind of quiz")}">
       ${MODES.map((m) => `<button class="${v.mode === m.id ? "on" : ""}" role="radio" aria-checked="${v.mode === m.id}" data-act="mode" data-mode="${m.id}">${m.icon} ${tr(m.label)}</button>`).join("")}
@@ -697,7 +715,7 @@ function listView(listId: string): string {
   const list = store.lists.find((l) => l.id === listId);
   if (!list) return home();
   const words = sortWords(wordsInList(store, listId));
-  return `${header(list.name)}<main>
+  return `${header(`<h2>${esc(list.name)}</h2>`, true)}<main>
     <p><button class="link" data-act="rename" data-id="${esc(listId)}">${tr("Rename list")}</button>
        <button class="link danger" data-act="deletelist" data-id="${esc(listId)}">${tr("Delete list")}</button></p>
     ${words.length > 1 ? sortMenu("word", WORD_SORTS, wordSort) : ""}
@@ -737,7 +755,7 @@ function addByHand(listId: string) {
 
 function learntView(): string {
   const words = sortWords(learntWords(getStore()));
-  return `${header(tr("Learnt pile"))}<main>
+  return `${header(`<h2>${tr("Learnt pile")}</h2>`)}<main>
     ${words.length ? "" : `<p class="muted">${tr("Words you mark “I know it” land here.")}</p>`}
     ${words.length > 1 ? sortMenu("word", WORD_SORTS, wordSort) : ""}
     ${wordRows(words, true)}</main>`;
@@ -762,7 +780,7 @@ function draftDetails(i: ScratchItem): string {
 }
 
 function draftsView(): string {
-  return `${header(tr("Edit the word"))}<main><p><button class="link" data-act="scratch">← ${tr("Back to the scratch list")}</button></p>
+  return `${header(`<h2>${tr("Edit the word")}</h2>`)}<main><p><button class="link" data-act="scratch">← ${tr("Back to the scratch list")}</button></p>
     <p>${tr("Change what isn't right. The word stays on your scratch list until you pair it with Cambridge.")}</p>
     <section class="panel draft-edit"></section>
     <div class="actions"><button class="secondary" data-act="scratch">${tr("Cancel")}</button>
@@ -771,7 +789,7 @@ function draftsView(): string {
 
 function scratchView(): string {
   const items = scratchItems(getStore());
-  return `${header(tr("Scratch list"))}<main>
+  return `${header(`<h2>${tr("Scratch list")}</h2>`)}<main>
     <p class="muted">${tr("Words to look up when you have time. Open one on Cambridge and save it with the Parrot extension: it leaves this list by itself.")}</p>
     <form class="jot" data-form="jot">
       <input name="text" data-keep="1" autocomplete="off" autocapitalize="off" placeholder="${tr("Word or phrase")}" aria-label="${tr("Word or phrase")}" />
@@ -796,7 +814,7 @@ function scratchView(): string {
 
 function settings(from?: View): string {
   const s = getSyncState();
-  return `${header(tr("Settings"))}<main>
+  return `${header(`<h2>${tr("Settings")}</h2>`)}<main>
     ${from ? `<p><button class="link" data-act="back">← ${from.name === "review" ? tr("Back to the quiz") : tr("Back to your page")}</button></p>` : ""}
     <div class="panel">
       <label class="sort">🌐 Language / Język <select data-language>
@@ -843,7 +861,7 @@ function render() {
     : view.name === "drafts" ? draftsView()
     : settings(view.from);
   const jotted = new Map(jotFields().map((i) => [i.name, i.value]));
-  app.innerHTML = page + floatingQuiz();
+  app.innerHTML = navigation() + page + floatingQuiz();
   for (const i of jotFields()) i.value = jotted.get(i.name) ?? "";
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
   // A half-filled box: some lists are ticked, not all. HTML has no attribute for it.
@@ -945,9 +963,14 @@ app.addEventListener("click", (e) => {
     return render();
   }
   const id = el.dataset.id;
+  // The redraw replaces the bar: keep the keyboard's place in it.
+  if (el.closest("nav")) queueMicrotask(() => app.querySelector<HTMLElement>("nav [aria-current]")?.focus({ preventScroll: true }));
   switch (el.dataset.act) {
     case "home": return go({ name: "home" });
-    case "settings": return go({ name: "settings", from: view.name === "home" || view.name === "settings" ? undefined : view });
+    case "settings":
+      if (view.name === "settings") return go(view);
+      // From a word's card you want to return to that card.
+      return go({ name: "settings", from: view.name === "review" || view.name === "list" ? view : undefined });
     case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
     case "learnt": return go({ name: "learnt" });
     case "scratch": return go({ name: "scratch" });
