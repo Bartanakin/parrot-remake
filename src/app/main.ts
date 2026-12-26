@@ -519,11 +519,15 @@ function continueQuiz() {
   go({ ...quiz, name: "review", mode: reviewMode, revealed: same && quiz.revealed, answer: same ? quiz.answer : undefined });
 }
 
-function continueButton(quiz: Quiz): string {
+/** Floats over every page while a quiz is paused, except where the page has its own buttons at the bottom. */
+function floatingQuiz(): string {
+  const quiz = view.name === "review" || view.name === "drafts" ? undefined : pausedQuiz();
+  if (!quiz) return "";
   const lists = getStore().lists.filter((l) => quiz.listIds?.includes(l.id));
   const list = lists.length > 1 ? tr("{n} {n|list|lists}", { n: lists.length }) : lists[0]?.name;
-  return `<button class="continue" data-act="continue"><span>▶ ${tr("Continue the quiz")}</span>
-    <small>${esc(list)}${list ? " · " : ""}${tr("card {n} of {total}", { n: quiz.index + 1, total: quiz.queue.length })}</small></button>`;
+  return `<div class="floating"><button class="continue" data-act="continue"><span>▶ ${tr("Continue the quiz")}</span>
+    <small>${esc(list)}${list ? " · " : ""}${tr("card {n} of {total}", { n: quiz.index + 1, total: quiz.queue.length })}</small></button>
+    <button class="forget" data-act="forgetquiz" title="${tr("End this quiz")}" aria-label="${tr("End this quiz")}">✕</button></div>`;
 }
 
 /** Lists ticked for a review together, remembered on this device. */
@@ -563,7 +567,6 @@ function home(): string {
   const learnt = learntWords(store).length;
   const signedOut = getSyncState().kind === "signedOut";
   const lists = store.lists;
-  const paused = pausedQuiz();
   return `${header("", false)}
   <main>
     ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
@@ -572,7 +575,6 @@ function home(): string {
     <div class="panel start">
       <h3>${tr("Quiz")}</h3>
       <p>${tr("{n} {n|word|words} to learn, {learnt} learnt.", { n: activeWords(store).length, learnt })}</p>
-      ${paused ? continueButton(paused) : ""}
       <div class="modes" role="radiogroup" aria-label="${tr("Kind of quiz")}">
         ${MODES.map(
           (m) => `<label class="mode${reviewMode === m.id ? " on" : ""}">
@@ -827,7 +829,7 @@ function render() {
     ? document.activeElement.closest<HTMLElement>("[data-tone-word]")?.dataset.toneWord
     : undefined;
   const place = placeNow();
-  app.innerHTML =
+  const page =
     view.name === "home" ? home()
     : view.name === "review" ? review(view)
     : view.name === "list" ? listView(view.listId)
@@ -835,6 +837,7 @@ function render() {
     : view.name === "scratch" ? scratchView()
     : view.name === "drafts" ? draftsView()
     : settings(view.from);
+  app.innerHTML = page + floatingQuiz();
   app.querySelector<HTMLInputElement>("input.answer")?.focus();
   // A half-filled box: some lists are ticked, not all. HTML has no attribute for it.
   for (const box of app.querySelectorAll<HTMLInputElement>("input[data-some]")) box.indeterminate = true;
@@ -1000,6 +1003,10 @@ app.addEventListener("click", (e) => {
     case "review": return startReview([id!]);
     case "reviewpicked": return startReview(pickable().map((l) => l.id).filter((l) => picked.has(l)));
     case "continue": return continueQuiz();
+    case "forgetquiz":
+      if (!confirm(tr("End this quiz? Your answers so far are saved."))) return;
+      localStorage.removeItem(PAUSED_KEY);
+      return render();
     case "reveal": return reveal();
     case "mode": {
       // Switch mode mid-review: same queue and position, the current card starts afresh.

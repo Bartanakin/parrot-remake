@@ -46,6 +46,8 @@ export const pl: Record<string, string> = {
   "Complete the example": "Uzupełniasz przykład",
   "Card {n} of {total}": "Karta {n} z {total}",
   "Continue the quiz": "Kontynuuj quiz",
+  "End this quiz": "Zakończ ten quiz",
+  "End this quiz? Your answers so far are saved.": "Zakończyć ten quiz? Dotychczasowe odpowiedzi są zapisane.",
   "card {n} of {total}": "karta {n} z {total}",
   "There are no words to learn here.": "Nie ma tu słów do nauki.",
   "No recording for this word, so it's a flip card.": "To słowo nie ma nagrania, więc pokazuję je jako fiszkę.",

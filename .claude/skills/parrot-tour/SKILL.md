@@ -101,8 +101,8 @@ Add three or four words, so that there is something to learn.
    then 1 or 2.
 4. **Listen & spell** plays the word and they type it. It needs a recording, so hand-added words appear as flip cards. The mode can be
    changed in the middle of a quiz.
-5. They can leave at any card with **← Lists**. The first screen then shows **Continue the quiz**, which returns to the same card, even
-   after closing the app. Parrot remembers one quiz, on that device; answering or turning a card in a new quiz replaces it.
+5. They can leave at any card with **← Lists**. A floating **Continue the quiz** button then stays at the bottom of the app and returns to the
+   same card, even after closing the app; ✕ beside it ends the quiz. Parrot remembers one quiz, on that device; answering or turning a card in a new quiz replaces it.
 6. A word in the **Learnt pile** can return: open it and press **Learn it again**.
 
 This is the end of the core. Ask what they want next, or take a break.
