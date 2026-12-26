@@ -192,7 +192,7 @@ function navigation(): string {
   const count: Record<string, number> = { scratch: scratchItems(getStore()).length, learnt: learntWords(getStore()).length };
   return `<nav aria-label="${tr("Navigation")}"><span class="brand">🦜 Parrot</span>${PLACES.map(
     (p) => `<button data-act="${p.name}" ${p.name === here ? `aria-current="page"` : ""}><i aria-hidden="true">${p.icon}</i>
-      <span>${tr(p.label)}${count[p.name] ? ` <small>${count[p.name]}</small>` : ""}</span></button>`,
+      <span>${tr(p.label)}${count[p.name] ? ` <small>(${count[p.name]})</small>` : ""}</span></button>`,
   ).join("")}</nav>`;
 }
 

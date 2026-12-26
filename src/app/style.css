@@ -26,7 +26,7 @@ nav button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; a
 nav button[aria-current] { background: var(--green-soft); color: var(--ink); font-weight: 700; }
 nav button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 nav i { font-style: normal; font-size: 20px; line-height: 1.2; }
-nav small { font-size: inherit; opacity: 0.8; }
+nav small { font-size: inherit; font-weight: 400; opacity: 0.8; }
 nav .brand, .wide { display: none; }
 #app:has(nav) main { padding-bottom: 96px; }
 @media (min-width: 640px) {
