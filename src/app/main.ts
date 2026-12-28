@@ -603,7 +603,8 @@ function home(): string {
     ${isNew ? `<div class="panel welcome">
       <h2>${tr("Learn the English words you actually meet")}</h2>
       <p>${tr("Jot a word down, add its meaning, and practise with short quizzes. Your words stay in your own Google Drive.")}</p>
-      ${signedOut ? `<button data-act="signin">${tr("Sign in with Google")}</button>` : ""}
+      ${signedOut ? `<button data-act="signin">${tr("Sign in with Google")}</button>
+      <p class="muted">${tr("Parrot is open by invitation for now. If Google blocks your sign-in, ask the person who invited you to add your Google address.")}</p>` : ""}
       ${agentsButton()}</div>`
     : signedOut ? `<div class="panel"><p>${tr("Sign in with Google to load your words from Google Drive.")}</p><button data-act="signin">${tr("Sign in with Google")}</button></div>` : ""}
     ${jotForm()}

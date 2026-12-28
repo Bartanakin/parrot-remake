@@ -276,6 +276,8 @@ export const pl: Record<string, string> = {
   "For menus and messages, on this device. Your words stay as they are.": "Dotyczy menu i komunikatów na tym urządzeniu. Twoje słowa się nie zmienią.",
   "Your words are kept in a hidden Parrot file in your Google Drive, so the PC, the phone and the Firefox extension all see the same lists.":
     "Słowa są przechowywane w ukrytym pliku Parrot na Twoim Dysku Google, dzięki czemu komputer, telefon i rozszerzenie do Firefoksa widzą te same listy.",
+  "Parrot is open by invitation for now. If Google blocks your sign-in, ask the person who invited you to add your Google address.":
+    "Na razie Parrot działa tylko na zaproszenie. Jeśli Google zablokuje logowanie, poproś osobę, która Cię zaprosiła, o dodanie Twojego adresu Google.",
   "Privacy policy": "Polityka prywatności",
   "Terms of service": "Warunki korzystania",
   "Sync now": "Synchronizuj teraz",
