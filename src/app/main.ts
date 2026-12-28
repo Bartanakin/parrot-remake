@@ -11,6 +11,7 @@ import { LIST_LIMIT, type ScratchItem, type SimilarWord, type Tone, type Word, t
 import { language, msg, setLanguage, tr } from "../shared/i18n.ts";
 import { pl } from "./pl.ts";
 import { editorResult, isTypingInEditor, openEditor, showEditor } from "./editdraft.ts";
+import { agentsButton, agentsPage, copyBeside } from "./agents.ts";
 import { getApiKey, setApiKey } from "./apikey.ts";
 import { CLIENT_ID, signOut } from "./auth.ts";
 import { commit, demo, getPending, getStore, getSyncState, subscribe, sync } from "./data.ts";
@@ -33,7 +34,8 @@ type View =
   | { name: "scratch" }
   | { name: "drafts" }
   | { name: "list"; listId: string }
-  | { name: "settings"; from?: View };
+  | { name: "settings"; from?: View }
+  | { name: "agents"; from: View };
 
 const ALL_MODES: { id: Mode; icon: string; label: string; hint: string }[] = [
   { id: "flip", icon: "🃏", label: msg("Flip cards"), hint: msg("See the word, recall the meaning") },
@@ -138,7 +140,7 @@ function returnTo(place: Place) {
   window.scrollTo(0, el ? window.scrollY + el.getBoundingClientRect().top - place.top : place.y);
 }
 
-const DEPTH: Record<View["name"], number> = { home: 0, list: 1, learnt: 1, scratch: 1, review: 1, drafts: 2, settings: 3 };
+const DEPTH: Record<View["name"], number> = { home: 0, list: 1, learnt: 1, scratch: 1, review: 1, drafts: 2, settings: 3, agents: 4 };
 const places = new Map<string, Place>();
 const placeKey = (v: View) => `${v.name}|${"listId" in v ? v.listId : ""}`;
 
@@ -188,7 +190,7 @@ const PLACES = [
 /** At the bottom on a phone, at the top on a wider screen. Not during a quiz or while editing: those have their own buttons there. */
 function navigation(): string {
   if (view.name === "review" || view.name === "drafts") return "";
-  const here = view.name === "list" ? "home" : view.name;
+  const here = view.name === "list" ? "home" : view.name === "agents" ? view.from.name : view.name;
   const count: Record<string, number> = { scratch: scratchItems(getStore()).length, learnt: learntWords(getStore()).length };
   return `<nav aria-label="${tr("Navigation")}"><span class="brand">🦜 Parrot</span>${PLACES.map(
     (p) => `<button data-act="${p.name}" ${p.name === here ? `aria-current="page"` : ""}><i aria-hidden="true">${p.icon}</i>
@@ -587,10 +589,17 @@ function home(): string {
   const learnt = learntWords(store).length;
   const signedOut = getSyncState().kind === "signedOut";
   const lists = store.lists;
+  const empty = !lists.length && !activeWords(store).length && !learnt && !scratchItems(store).length;
+  const isNew = empty && (signedOut || !!getSyncState().at); // signed in: only once Drive has said that there is nothing
   return `${header(`<h1><span class="narrow">🦜 Parrot</span><span class="wide">${tr("Home")}</span></h1>`)}
   <main>
     ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
-    ${signedOut ? `<div class="panel"><p>${tr("Sign in with Google to load your words from Google Drive.")}</p><button data-act="signin">${tr("Sign in with Google")}</button></div>` : ""}
+    ${isNew ? `<div class="panel welcome">
+      <h2>${tr("Learn the English words you actually meet")}</h2>
+      <p>${tr("Jot a word down, add its meaning, and practise with short quizzes. Your words stay in your own Google Drive.")}</p>
+      ${signedOut ? `<button data-act="signin">${tr("Sign in with Google")}</button>` : ""}
+      ${agentsButton()}</div>`
+    : signedOut ? `<div class="panel"><p>${tr("Sign in with Google to load your words from Google Drive.")}</p><button data-act="signin">${tr("Sign in with Google")}</button></div>` : ""}
     ${jotForm()}
     <div class="lists-head"><h3>${tr("Lists")}</h3>${lists.length > 1 ? sortMenu("list", LIST_SORTS, listSort) : ""}<button class="secondary" data-act="newlist">＋ ${tr("New list")}</button></div>
     ${lists.length ? `<p class="muted totals">${tr("{n} {n|word|words} to learn, {learnt} learnt.", { n: activeWords(store).length, learnt })}</p>` : ""}
@@ -800,6 +809,13 @@ function scratchView(): string {
       .join("")}</ul></main>`;
 }
 
+function agentsView(): string {
+  return `${header(`<h2>${tr("AI agents")}</h2>`)}<main>
+    <p><button class="link" data-act="back">← ${tr("Back to your page")}</button></p>
+    ${agentsPage()}
+  </main>`;
+}
+
 function settings(from?: View): string {
   const s = getSyncState();
   return `${header(`<h2>${tr("Settings")}</h2>`)}<main>
@@ -830,7 +846,11 @@ function settings(from?: View): string {
       ${s.kind === "signedOut" ? `<button data-act="signin">${tr("Sign in with Google")}</button>` : `<button class="secondary" data-act="sync">${tr("Sync now")}</button> <button class="secondary" data-act="signout">${tr("Sign out")}</button>`}
     </div>
     <div class="panel">
-      <h3>${tr("Claude (AI context)")}</h3>
+      <h3>${tr("AI agents")}</h3>
+      ${agentsButton()}
+    </div>
+    <div class="panel">
+      <h3>${tr("More context (paid API key)")}</h3>
       <p>${tr("Used only when you press “More context”. The key is stored on this device only, never in Google Drive. Each request costs roughly a cent.")}</p>
       <input type="password" id="apikey" value="${esc(getApiKey())}" placeholder="sk-ant-…" autocomplete="off" />
       <button data-act="savekey">${tr("Save key")}</button>
@@ -860,6 +880,7 @@ function render() {
     : view.name === "learnt" ? learntView()
     : view.name === "scratch" ? scratchView()
     : view.name === "drafts" ? draftsView()
+    : view.name === "agents" ? agentsView()
     : settings(view.from);
   const jotted = new Map(jotFields().map((i) => [i.name, i.value]));
   app.innerHTML = navigation() + page + floatingQuiz();
@@ -972,7 +993,9 @@ app.addEventListener("click", (e) => {
       if (view.name === "settings") return go(view);
       // From a word's card you want to return to that card.
       return go({ name: "settings", from: view.name === "review" || view.name === "list" ? view : undefined });
-    case "back": return go(view.name === "settings" && view.from ? view.from : { name: "home" });
+    case "back": return go((view.name === "settings" || view.name === "agents") && view.from ? view.from : { name: "home" });
+    case "agents": return go({ name: "agents", from: view });
+    case "copy": return void copyBeside(el);
     case "learnt": return go({ name: "learnt" });
     case "scratch": return go({ name: "scratch" });
     case "pastephoto":

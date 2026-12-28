@@ -38,6 +38,30 @@ export const pl: Record<string, string> = {
   "Sign in with Google": "Zaloguj się przez Google",
   "Sign in with Google to load your words from Google Drive.": "Zaloguj się przez Google, aby wczytać słowa z Dysku Google.",
 
+  // New users and AI agents
+  "Learn the English words you actually meet": "Ucz się angielskich słów, które naprawdę spotykasz",
+  "Jot a word down, add its meaning, and practise with short quizzes. Your words stay in your own Google Drive.":
+    "Zanotuj słowo, dodaj znaczenie i ćwicz w krótkich quizach. Twoje słowa zostają na Twoim Dysku Google.",
+  "Connect AI agents to walk you through the app and much more…": "Połącz asystentów AI, którzy oprowadzą Cię po aplikacji i pomogą w wielu innych rzeczach…",
+  "AI agents": "Asystenci AI",
+  "Get a guided tour": "Daj się oprowadzić",
+  "Send this message to Claude, or to another AI assistant that can open links. It will guide you one step at a time.":
+    "Wyślij tę wiadomość do Claude'a albo innego asystenta AI, który potrafi otwierać linki. Poprowadzi Cię krok po kroku.",
+  "Show me around Parrot, an app for learning English words. Open this guide and lead me through it one step at a time, in English: {guide}":
+    "Oprowadź mnie po Parrocie, aplikacji do nauki angielskich słów. Otwórz ten przewodnik i prowadź mnie krok po kroku, po polsku: {guide}",
+  "Copy": "Kopiuj",
+  "Copied": "Skopiowano",
+  "Let Claude work with your words": "Pozwól Claude'owi pracować z Twoimi słowami",
+  "Claude can suggest translations, tone and similar words, and collect words from what you read or watch. It saves only what you agree to.":
+    "Claude może podpowiadać tłumaczenia, ton i podobne słowa oraz zbierać słowa z tego, co czytasz lub oglądasz. Zapisuje tylko to, na co się zgodzisz.",
+  "Open {link} and add a custom connector with this address:": "Otwórz {link} i dodaj własny konektor (custom connector) z tym adresem:",
+  "Claude's connectors": "konektory Claude'a",
+  "Press Connect and sign in with the Google account you use in Parrot.": "Naciśnij Connect i zaloguj się kontem Google, którego używasz w Parrocie.",
+  "In Claude, open Customize → Plugins → Add → Add marketplace → Add from a repository, enter this name, then add “parrot”:":
+    "W Claudzie otwórz Customize → Plugins → Add → Add marketplace → Add from a repository, wpisz tę nazwę, a potem dodaj „parrot”:",
+  "Your words then pass through Parrot's server on their way to Claude. The server doesn't keep them.":
+    "Twoje słowa przechodzą wtedy przez serwer Parrota w drodze do Claude'a. Serwer ich nie przechowuje.",
+
   // Quiz
   "Quiz": "Quiz",
   "Kind of quiz": "Rodzaj quizu",
@@ -252,7 +276,7 @@ export const pl: Record<string, string> = {
     "Słowa są przechowywane w ukrytym pliku Parrot na Twoim Dysku Google, dzięki czemu komputer, telefon i rozszerzenie do Firefoksa widzą te same listy.",
   "Sync now": "Synchronizuj teraz",
   "Sign out": "Wyloguj się",
-  "Claude (AI context)": "Claude (kontekst od AI)",
+  "More context (paid API key)": "Więcej kontekstu (płatny klucz API)",
   "Used only when you press “More context”. The key is stored on this device only, never in Google Drive. Each request costs roughly a cent.":
     "Używany tylko po naciśnięciu „Więcej kontekstu”. Klucz jest zapisany wyłącznie na tym urządzeniu, nigdy na Dysku Google. Jedno zapytanie kosztuje mniej więcej centa.",
   "Save key": "Zapisz klucz",

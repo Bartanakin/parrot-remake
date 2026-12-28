@@ -219,3 +219,12 @@ label.button { cursor: pointer; }
 .draft-edit .pt-word { border: 0; padding: 0; }
 .draft-edit input[type="text"], .draft-edit textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; min-width: 0; }
 .draft-edit input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
+
+/* A newcomer's first panel, and texts to copy into an AI assistant. */
+.welcome h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; }
+.agents { display: block; margin-top: 10px; text-align: left; }
+.panel h3 + .agents { margin-top: 0; }
+.copy { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.copy span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.copy button { flex: none; padding: 5px 12px; }
+.panel ol { margin: 0; padding-left: 22px; }
