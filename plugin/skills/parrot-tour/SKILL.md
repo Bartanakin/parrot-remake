@@ -164,14 +164,23 @@ Connecting Claude to Parrot needs no copy of this project: in [Claude's connecto
 connector** → `https://parrot.bartanakin.workers.dev/mcp` → **Connect**, with the same Google account. Their words then pass through the
 owner's server, which doesn't keep them: say so first. Claude can then read their lists and add words when they ask.
 
-The rest comes with the Parrot plugin. If they can see this guide as a skill, they have it already. Installing it:
+The rest comes with the Parrot plugin. **Guide them to add it to their Claude account, not to one computer**: then it works in Claude's
+chats, on the web and in Claude Code, wherever they sign in with that account. They do this in the browser or the desktop app, also if they use Claude
+Code in a terminal:
 
-- **Claude on the web or the desktop app:** **Customize** → **Plugins** → **Add** → **Add marketplace** → **Add from a repository** →
-  `Bartanakin/parrot-remake`, then add **parrot**.
-- **Claude Code in a terminal:**
-  1. `/plugin marketplace add Bartanakin/parrot-remake`
-  2. `/plugin install parrot@parrot-remake`
-  3. Optional, so that new versions come by themselves: `/plugin` → **Marketplaces** → **parrot-remake** → turn auto-update on.
+1. Open <https://claude.ai/customize/plugins> (**Customize** → **Plugins**).
+2. **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`, then add **parrot**.
+3. Optional, so that new versions come by themselves: turn on **Sync automatically** for this marketplace. Look under **Add** → **Manage
+   marketplaces**; if it isn't there, ask what they see. **Check for updates** fetches a new version by hand.
+4. Start a new chat or session, so that Claude sees the skills.
+
+If you can see this guide as a skill, they have the plugin already, but perhaps only on this computer. If `claude plugin list` shows
+`parrot@parrot-remake`, that is a copy on the computer, and Claude Code uses it before the account's. Once the account has the plugin,
+offer to remove that copy with `claude plugin uninstall parrot@parrot-remake`, so that an old version doesn't stay in use.
+
+Install on the computer **only** if they use Claude Code without a Claude account, for example with an API key: `/plugin marketplace add
+Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`. Optional, for updates: `/plugin` → **Marketplaces** →
+**parrot-remake** → turn auto-update on.
 
 Film recordings also need a copy of the project (`README.md`, section 9).
 
