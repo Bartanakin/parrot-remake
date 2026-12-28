@@ -21,20 +21,18 @@ It's free, in English and Polish, and there is nothing to build. Your words stay
 | Part | What it does |
 |---|---|
 | **Web app** | Works on a computer and a phone. Quizzes with shuffled cards, one by one: **Flip cards** or **Listen & spell**. "I know it" moves a word to the learnt pile. Every card has your Polish translation, a hint, notes, photos, a tone map and similar words. |
-| **Firefox extension** | Adds **+ Parrot** beside every meaning on Cambridge Dictionary. It saves the word, pronunciation, recordings, level, definition, examples, grammar and picture, together with your own notes. |
+| **Firefox extension** (not available to install at the moment) | Adds **+ Parrot** beside every meaning on Cambridge Dictionary. It saves the word, pronunciation, recordings, level, definition, examples, grammar and picture, together with your own notes. |
 | **Claude** (optional) | Suggests translations, tone and similar words, and finds words in what you read or watch. It saves only what you agree to. |
 
 Lists hold up to 200 words. When one is full, the next word starts a new list.
 
 ## Firefox extension
 
-The extension works in Firefox on a computer and on Android. It is waiting for Mozilla's signature; the install link will be here. Until then you can [build it yourself](docs/own-server.md#3-firefox-extension).
+**The extension isn't available to install at the moment.** The app works without it: you can add words by hand. For those who already have it, in Firefox on a computer or on Android:
 
 - Sign in with the same Google account as in the app. If Firefox asks, allow access to `dictionary.cambridge.org` and `www.googleapis.com`.
 - On your Cambridge word-list pages, **Import this list into Parrot** brings in a whole list.
 - A word from a note or a transcript waits on the **scratch list**. **Pair with Cambridge** opens the dictionary, and saving the right meaning moves the word to a list.
-
-The app works without the extension too: you can add words by hand.
 
 ## Claude
 
@@ -69,7 +67,7 @@ Ask Claude to “fill in” one of your lists. Claude suggests one Polish transl
 
 ### Words from a transcript
 
-Record yourself, saying “Parrot, save …” and the word when you want one. Give Claude the transcript, or name a recording in Google Recorder, and ask it to find the words. It shows you the words in a table to correct first, and adds them once you agree. They wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
+Record yourself, saying “Parrot, save …” and the word when you want one. Give Claude the transcript, or name a recording in Google Recorder, and ask it to find the words. It shows you the words in a table to correct first, and adds them once you agree. They wait on the scratch list as drafts. With the Firefox extension, **Pair with Cambridge** turns each one into a full card.
 
 ### Words from films on a PC
 

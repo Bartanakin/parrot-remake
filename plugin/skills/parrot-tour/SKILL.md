@@ -32,6 +32,11 @@ App: <https://parrot.bartanakin.workers.dev>
   check `src/app/main.ts` or `src/extension/content.ts` if you have the repository. Never invent a button.
 - They can skip, stop or jump at any time. If they asked about one feature, show only that one.
 
+## The Firefox extension isn't available at the moment
+
+Nobody new can install it for now. Leave **Saving from Cambridge** out of the list and skip step 4A, unless they say that they already have the
+extension. Use step 4B instead. If they ask, say that it isn't available to install at the moment, and don't offer to build it.
+
 ## Start: let them choose
 
 Before the first step, send one message with the list of parts and two questions. Nothing else yet: no steps, no setup.
@@ -101,9 +106,7 @@ deleting a list deletes its words too, so don't try that one on the tour.
 
 ### 4A. Save a word from Cambridge (computer with Firefox)
 
-If the extension isn't installed, they need its folder `dist/extension` from the owner or from building the project
-(<https://github.com/Bartanakin/parrot-remake/blob/master/docs/own-server.md>, steps 1 to 3). In Firefox: `about:debugging` → **This Firefox** → **Load Temporary Add-on…** →
-`manifest.json` in that folder. Firefox forgets it when it restarts, unless it is a signed copy.
+Only for someone who already has the extension (see above).
 
 1. Click the Parrot icon in Firefox's toolbar (it may be behind the puzzle piece) and sign in with the **same** Google account.
 2. In Parrot's scratch list press **Cambridge ↗** at the word from step 2. The dictionary opens.
