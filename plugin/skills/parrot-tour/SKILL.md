@@ -175,8 +175,9 @@ Code in a terminal:
    Give them this picture and ask if they see the same: <https://github.com/Bartanakin/parrot-remake/blob/master/plugin/skills/parrot-tour/images/plugin-added.png>
    (`images/plugin-added.png` beside this file). Show it in the chat if you can, otherwise give the link. Colours and the "New" label may differ; the
    name **parrot** and the green tick are what counts.
-4. Optional, so that new versions come by themselves: **Add** → **Manage marketplaces** → **⋯** beside **parrot-remake** → **Sync
-   automatically**. If it isn't there, ask what they see. **Check for updates** fetches a new version by hand.
+4. Optional, so that new versions come by themselves: **Add** → **Manage marketplaces** → **⋯** beside **parrot-remake** → switch
+   on **Sync automatically** (it may be on already). **Check for updates** in the same menu fetches a new version at once. **Remove** there
+   also uninstalls the plugin.
 5. Start a new chat or session, so that Claude sees the skills.
 
 If you can see this guide as a skill, they have the plugin already, but perhaps only on this computer. If `claude plugin list` shows
