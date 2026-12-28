@@ -61,8 +61,9 @@ Quizzes. Then the questions:
 **Then follow their choice.**
 
 - Show only the parts they picked, in the order of the list.
+- Step numbers such as 4B are for you. To the user, say what the part does.
 - If a part needs something they don't have yet, say so in one sentence and do just that first. Someone who picked only Quizzes
-  and has no words adds a few by step 4B.
+  and has no words makes a list (step 3) and adds a few words (step 4B).
 - If their device can't do a part, say so and offer the nearest one: on a phone, or without Firefox, step 4B in place of 4A.
 - The whole tour is 1, 2, 3, 4A or 4B, 5, 6, 7, then an offer of 8 and, on a computer, 9. Offer a break after 5.
 - After each part say what comes next. After the last, name the parts they haven't seen in one line, and leave it to them.
