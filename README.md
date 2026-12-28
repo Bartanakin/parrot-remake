@@ -162,7 +162,7 @@ In the terminal version of Claude Code: `claude mcp add --transport http parrot 
 Then add the **Parrot plugin**: three skills that tell Claude how to fill in words, read transcripts and show a new user around. The connector tells every new session to use them, or to offer them if they are missing.
 
 - **Claude on the web or the desktop app:** **Customize** → **Plugins** → **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`, then add **parrot**.
-- **Terminal:** `/plugin marketplace add Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`.
+- **Terminal:** `/plugin marketplace add Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`. Optional, so that new versions come by themselves: `/plugin` → **Marketplaces** → **parrot-remake** → turn auto-update on.
 
 While the Google project is in **Testing**, Google ends the sign-in after 7 days; connect again then.
 

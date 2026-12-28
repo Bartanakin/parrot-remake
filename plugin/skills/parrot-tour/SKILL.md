@@ -164,16 +164,16 @@ Connecting Claude to Parrot needs no copy of this project: in [Claude's connecto
 connector** → `https://parrot.bartanakin.workers.dev/mcp` → **Connect**, with the same Google account. Their words then pass through the
 owner's server, which doesn't keep them: say so first. Claude can then read their lists and add words when they ask.
 
-The rest comes with the Parrot plugin. In Claude on the web or the desktop app: **Customize** → **Plugins** → **Add** → **Add marketplace** → **Add from
-a repository** → `Bartanakin/parrot-remake`, then add **parrot**. In Claude Code in a terminal: `/plugin marketplace add
-Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`. If they can see this guide as a skill, they have it already. Film recordings also need
-a copy of the project (`README.md`, section 9).
+The rest comes with the Parrot plugin. If they can see this guide as a skill, they have it already. Installing it:
 
-**Automatic updates (optional, Claude Code in a terminal).** Once the plugin is there, offer this in one sentence: the skills still
-change, and automatic updates are off unless they turn them on. If they want it: type `/plugin`, open the **Marketplaces** tab, select
-**parrot-remake** and turn auto-update on. New versions then load the next time they start Claude Code. If they'd rather not,
-go on; they can update by hand with `claude plugin marketplace update parrot-remake`, then `claude plugin update parrot@parrot-remake`.
-Don't offer it in the Claude app or on the web: we don't know of such a setting there.
+- **Claude on the web or the desktop app:** **Customize** → **Plugins** → **Add** → **Add marketplace** → **Add from a repository** →
+  `Bartanakin/parrot-remake`, then add **parrot**.
+- **Claude Code in a terminal:**
+  1. `/plugin marketplace add Bartanakin/parrot-remake`
+  2. `/plugin install parrot@parrot-remake`
+  3. Optional, so that new versions come by themselves: `/plugin` → **Marketplaces** → **parrot-remake** → turn auto-update on.
+
+Film recordings also need a copy of the project (`README.md`, section 9).
 
 What Claude can then do. Describe it, and try it only if they want to:
 

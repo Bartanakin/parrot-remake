@@ -12,7 +12,7 @@ Before suggesting or saving anything, use the Parrot plugin's skill for the job:
 
 If you don't have these skills, tell the user once that the plugin gives better results, and how to add it. Never install it without their yes.
 - Claude on the web or desktop: Customize > Plugins > Add > Add marketplace > Add from a repository > Bartanakin/parrot-remake, then add "parrot"
-- Claude Code in a terminal: /plugin marketplace add Bartanakin/parrot-remake, then /plugin install parrot@parrot-remake
+- Claude Code in a terminal: /plugin marketplace add Bartanakin/parrot-remake, then /plugin install parrot@parrot-remake. Optional, for automatic updates: /plugin > Marketplaces > parrot-remake > turn auto-update on
 Only reading words needs no plugin.
 
 If they go on without it, these rules always hold:
