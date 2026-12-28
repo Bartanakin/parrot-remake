@@ -18,9 +18,7 @@ connector with the address `https://parrot.bartanakin.workers.dev/mcp`.
 1. `read_list` without a list shows the lists. With one, it gives the words that lack something, 25 at a time.
 2. Work out values for every word yourself, meaning by meaning. Don't script the translations or copy
    `cambridge_polish` across.
-3. Show the user the values in the right panel, as "The table" below says. If you can show no table there or in the
-   conversation, write a plain one:
-   word, Polish, tone in words, similar words. Mark the few you were least sure about and say why.
+3. Show the user the values as "The table" below says. Mark the few you were least sure about and say why.
 4. Save with `fill_in` only after the user agrees, with their corrections. If they reject a Polish translation or a
    tone without giving their own, name it in `turned_down`, so it isn't suggested again. Similar words they reject
    are just left out; their own get `"mine": true`.
@@ -47,9 +45,9 @@ Words the user jotted down themselves have no meaning yet, only a text and perha
      It is a question, not a claim. Skip words from an import, which all have the same time.
 4. If `already_saved_meanings` has the meaning they jotted down, leave the word out: say that they have it, and that they can
    remove the note. If it is clearly another meaning, include it with `known`.
-5. **Show the words in the right panel and wait**, even for a single one: "The table" below, with `kind` `drafts` and the name
-   "my jotted notes". **Save nothing yet.** Don't write the values in the chat, as a table or a list: the panel is where the
-   user reads and corrects them. In the chat, say in two or three sentences which ones to check and why, that
+5. **Show the words in the table and wait**, even for a single one: "The table" below, with `kind` `drafts` and the name
+   "my jotted notes". **Save nothing yet.** Where there is a panel or a page, don't write the values in the chat as well: the
+   user reads and corrects them there. In the chat, say in two or three sentences which ones to check and why, that
    nothing is saved yet, and that they should press the button and write "done".
 6. When they write "done", read the reply. If it has any comment, save nothing: correct those words and show all of them
    again with a new `round`, until a reply has no comment.
@@ -63,8 +61,14 @@ whole new `similar` list, with `"mine": true` on theirs. "no Polish", "no tone" 
 
 ## The table
 
-**Always show the words in the right panel, however few there are.** A table written in the chat is not a
-replacement. Use the conversation only if the user asks for it there, or if the panel's tools are missing or fail; then say why.
+Show the words in the first of these that this session can do, however few words there are:
+
+1. **The right panel**, in the Claude app: you have `show_pane`.
+2. **The browser**, in Claude Code in a terminal: you have no `show_pane`, but you can publish artifacts and read and write their data.
+3. **The conversation**: you have `show_widget`. Also when the user asks for it there.
+4. **Text**: you have none of these, or they failed.
+
+Move down only when a tool is missing or fails, and say why in one sentence. Never write a text table where 1, 2 or 3 works.
 
 ### In the right panel
 
@@ -89,6 +93,16 @@ have to be loaded with `ToolSearch` first: those of the `claude-artifacts` serve
    what you are going to save or leave out, then do it.
 5. To show corrected words, write `tables/current` again with a new `round`.
 
+### In the browser
+
+The same private page and the same steps as for the right panel, except step 3. Opening it is enough:
+
+- Publish `table.js` to the page again, so that the browser opens it. If it doesn't open, give the user the link.
+- They must be signed in to claude.ai in that browser with the account they use in the terminal.
+- Say that the words are in the browser, and ask them to press the button there and write "done" in the terminal.
+
+Artifacts need a Claude sign-in (`/login`) on a paid plan. Without it, use text.
+
 ### In the conversation
 
 With the `show_widget` tool (load its instructions first, as it asks), show exactly this, with the list's name and all the
@@ -110,6 +124,25 @@ ParrotTable.show(document.getElementById("parrot"), "Previous 11", [
 Leave out the keys you have no value for. The button puts the user's choices in their message box: only what differs from
 your suggestions, by number, with tones as (formality, attitude). That message, once sent, is their agreement: save
 the rest as you suggested it. "no Polish" and "no tone" go in `turned_down`.
+
+### As text
+
+A terminal is narrow, so write a numbered list, not a wide table. At most 10 words at a time, each like this, leaving out the lines you have no value for:
+
+```text
+4. bullish (adjective): expecting prices to rise
+   Polish: optymistyczny
+   Tone: slightly formal, slightly approving
+   Similar: optimistic (neutral, approving)
+   Context: Pip's uncle talks about the market.
+   Not sure: is it about money or about a person?
+```
+
+Add "You already have: …" for a word with `known`, and say that it is left out unless they ask for it. Never show ids or the numbers of the tone.
+
+Then say in one line how to answer: "ok" for all, or changes by number, such as "4: no Polish. 7: Polish: rozrabiać. 9: leave out". An
+answer with only clear changes like these is their agreement: repeat what you will save, and save it. If it has a question or a comment, save
+nothing: correct those words, show them again, and wait for a clear yes.
 
 ### Changing the table
 
