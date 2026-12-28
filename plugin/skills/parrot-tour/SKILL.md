@@ -12,6 +12,8 @@ App: <https://parrot.bartanakin.workers.dev>
 
 ## How to guide
 
+`README.md` below means <https://github.com/Bartanakin/parrot-remake#readme>, for anyone without a copy of the project.
+
 - **One step per message.** Say what to press, what they should see, and stop. Go on when they say it worked. A step is
   one or two actions, never a page of instructions.
 - **Speak their language**, Polish or English, whichever they write in. Name buttons exactly as their screen shows them:
@@ -54,7 +56,7 @@ Steps 1 to 5 are the core, and make a good first session. Offer a break after 5.
    the person who invited them. Google then asks to let Parrot keep its own data in Drive: that permission has to be ticked, or
    nothing can be saved.
 4. The badge at the top should say **Synced with Google Drive**.
-5. On a phone: in Chrome's menu choose **Add to Home screen** or **Install app**, so it opens like any other app.
+5. On a phone: in Chrome's menu choose **Add to Home screen** or **Install app**, so it opens like any other app. On an iPhone: Safari's **Share** button → **Add to Home Screen**.
 
 Worth saying: the words are in a hidden folder on their **own** Google Drive. Parrot can't see their other files, and the
 owner can't see their words.
