@@ -1,0 +1,7 @@
+{
+  "name": "parrot",
+  "description": "Skills for the Parrot vocabulary app: fill in Polish translations, tone and similar words, find words to save in transcripts of books and films, and a guided tour for new users. Works together with the Parrot connector.",
+  "author": { "name": "Bartanakin" },
+  "homepage": "https://github.com/Bartanakin/parrot-remake",
+  "repository": "https://github.com/Bartanakin/parrot-remake"
+}

@@ -1,4 +1,4 @@
-// Bundles the suggestions table into widget/table.js. That file is committed: Claude's chat loads it from GitHub through jsDelivr.
+// Bundles the suggestions table into the plugin (plugin/panel/table.js). That file is committed: the plugin is installed from GitHub, and Claude's chat loads the table through jsDelivr.
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
 
@@ -12,7 +12,7 @@ export const bundle = (write) =>
     globalName: "ParrotTable",
     target: "es2022",
     loader: { ".css": "text" },
-    outfile: "widget/table.js",
+    outfile: "plugin/panel/table.js",
     write,
   });
 

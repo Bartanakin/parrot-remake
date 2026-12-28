@@ -8,7 +8,7 @@ import { el, type Kind, wordRow } from "./row.ts";
  * Nothing is saved from here: the button puts the user's choices in the message box, and Claude saves them once they are sent.
  */
 
-/** For the page in the right panel (src/panel), which has no message box to write in. */
+/** For the page in the right panel (plugin/panel), which has no message box to write in. */
 interface Options {
   buttonText?: string;
   /** What the user had chosen before the page was closed. */

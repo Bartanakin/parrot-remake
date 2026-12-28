@@ -134,13 +134,15 @@ Say this first: it needs their own API key from <https://platform.claude.com/set
 with prepaid credit. One question costs about a cent. Parrot works fully without it. If they want it, they paste the key in **Settings** → **Save key**, on each device.
 Then **✨ More context (AI)** on a card gives examples, collocations, Polish equivalents and a tone. The answer is saved, so they pay once.
 
-### 9. Working with Claude Code (optional, computer only)
+### 9. Working with Claude (optional, computer only)
 
 Connecting Claude to Parrot needs no copy of this project: in [Claude's connectors](https://claude.ai/customize/connectors), **+ Add** → **Add custom
 connector** → `https://parrot.bartanakin.workers.dev/mcp` → **Connect**, with the same Google account. Their words then pass through the
 owner's server, which doesn't keep them: say so first. Claude can then read their lists and add words when they ask.
 
-The rest needs the Claude desktop app and a copy of this project (`README.md`, sections 7 to 9). Describe it, and set it up only if they want to:
+The rest comes with the Parrot plugin. In Claude on the web or the desktop app: **Customize** → **Plugins** → **Add** → **Add marketplace** → **Add from
+a repository** → `Bartanakin/parrot-remake`, then add **parrot**. If they can see this guide as a skill, they have it already. Film recordings also need
+a copy of the project (`README.md`, section 9). Describe it, and set it up only if they want to:
 
 - "Fill in my list": Claude suggests the Polish translation, tone and similar words (`parrot-fill-in`).
 - "Fill in my scratch list": it prepares the jotted words before they are paired with Cambridge.

@@ -98,7 +98,7 @@ test("Parrot's Edit screen: a note stays a note until it has a meaning", () => {
   assert.deepEqual(editedItem(item, c).draft, { meaning: "very confident" });
 });
 
-test("widget/table.js is up to date (npm run build:widget)", async () => {
+test("the plugin's table.js is up to date (npm run build:widget)", async () => {
   const { outputFiles } = await bundle(false);
-  assert.ok(outputFiles![0].text === readFileSync("widget/table.js", "utf8").replaceAll("\r\n", "\n"), "run npm run build:widget");
+  assert.ok(outputFiles![0].text === readFileSync("plugin/panel/table.js", "utf8").replaceAll("\r\n", "\n"), "run npm run build:widget");
 });

@@ -7,7 +7,8 @@ description: Suggests one Polish translation, the tone (formality, attitude) and
 
 Parrot is a vocabulary app for a Polish speaker learning English. You suggest values for words that lack them, the
 user checks them here, and you save them with the tools of the Parrot connector. If those tools aren't there, or
-Google's sign-in has ended, say so: the user connects Parrot in Claude's connector settings, as `README.md`, "Connect Claude", says.
+Google's sign-in has ended, say so: the user connects Parrot in [Claude's connector settings](https://claude.ai/customize/connectors) as a custom
+connector with the address `https://parrot.bartanakin.workers.dev/mcp`.
 
 **One rule everywhere: nothing is saved in Parrot before the user has seen it and said yes.** Pressing the button and writing
 "done", without comments, is that yes. A request to fill something in is not.
@@ -37,7 +38,7 @@ Words the user jotted down themselves have no meaning yet, only a text and perha
    **meaning** from the clues. The user's note decides. Without one, choose the meaning a learner most likely met, and
    say in `unsure` which other meaning it could be. Never present a guess as certain.
 3. **Rebuild the context** from evidence, not imagination:
-   - Look the word up in the files in `transcripts/`. If it is there, describe that scene as the other skill says.
+   - If this session is in the Parrot project folder, look the word up in the files in `transcripts/`. If it is there, describe that scene as the other skill says.
      Don't open Google Recorder unless the user says the word is from a recording there.
    - If the note says where it was, write `context` from the note, adding nothing to it.
    - Otherwise leave `context` out. **Never make up a scene**: a false memory is worse than none.
@@ -67,19 +68,20 @@ replacement. Use the conversation only if the user asks for it there, or if the 
 
 ### In the right panel
 
-The table is one private page, used again each time: `src/panel/index.html` with `widget/table.js`. The tools it needs may
+The table is one private page, used again each time: `index.html` with `table.js`, both in the folder
+`../../panel/` beside these skills. The tools it needs may
 have to be loaded with `ToolSearch` first: those of the `claude-artifacts` server and `show_pane`.
 
 1. Find it with `list_artifacts` of the `claude-artifacts` server, query "Parrot words to check", and take only one that
    is the user's own. If there is none, make it with `publish_files` (`index.html` and `table.js`), then
    `declare_capabilities` with `{"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}}`. Never put its link
-   in this repository.
+   in the public Parrot repository.
 2. Read `tables/current` with `db_get`, then `set` it with `db_write` (`ifVersion` is the version you read):
    `{"round": "a new unique text", "kind": "fill", "name": "Previous 11", "words": […]}`. `kind` is `fill` for values for cards, `drafts` for new words
    from a transcript or jotted notes, and `saved` for words already prepared on the scratch list. `words` have the keys of the example below, and for `drafts` and `saved` also `pos` and `context`. A new `round` replaces the table on the user's screen, and
    anything they haven't sent, so never write one while they are still working on the last.
 3. Show it with `show_pane` (pane "artifact"). That pane lists what **this** session published, so in a new session first
-   publish `widget/table.js` to the page again with `publish_files` (its `slug`, and `base_version` from `get_artifact`),
+   publish that `table.js` to the page again with `publish_files` (its `slug`, and `base_version` from `get_artifact`),
    even though nothing changed. If the pane still doesn't show it, give the user the link. Ask them to press the button and
    write "done" here.
 4. Then read `replies/current`. If its `round` isn't yours, the button wasn't pressed: say so and save nothing. Its
@@ -111,7 +113,7 @@ the rest as you suggested it. "no Polish" and "no tone" go in `turned_down`.
 
 ### Changing the table
 
-After a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v8`…) and use it above and in `../parrot-from-transcript/SKILL.md`. Then
+In the Parrot project, after a change to `src/widget`, run `npm run build:widget`, push with a new tag (`table-v8`…) and use it, with the path `plugin/panel/table.js`, above and in `../parrot-from-transcript/SKILL.md`. Then
 publish `table.js` (and `index.html`, if changed) to the panel page again.
 
 ## Input

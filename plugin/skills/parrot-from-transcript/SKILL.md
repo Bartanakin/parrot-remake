@@ -29,9 +29,10 @@ corrects them in a table. Later they pair each one with its Cambridge Dictionary
    changes and ticks kept, and say in a line per word what you corrected. Repeat until a reply has no comment.
 8. Then add the agreed ones with `add_drafts`. Words the user already has but wants with another meaning go in a separate
    call with `also_known`. Tell the user which words were added and which were left out.
-9. If the tools aren't there or report a problem, still show the table, then write the drafts to `transcripts/<transcript name>-parrot.json`, so
-   the work isn't lost, and say what is wrong: the user connects Parrot in Claude's connector settings, as
-   `README.md`, "Connect Claude", says. Git ignores that folder; the repository is public, so never put a
+9. If the tools aren't there or report a problem, still show the table and say what is wrong: the user connects Parrot in
+   [Claude's connector settings](https://claude.ai/customize/connectors) as a custom connector with the address
+   `https://parrot.bartanakin.workers.dev/mcp`. So that the work isn't lost, write the drafts to `transcripts/<transcript name>-parrot.json` in the
+   Parrot project folder, or leave them in the chat elsewhere. Git ignores that folder; the repository is public, so never put a
    transcript or its words anywhere git would pick it up.
 10. With the table, list the requests you left out, with the reason.
 
@@ -100,7 +101,8 @@ only if backup is on in the phone's Recorder app. Only read: don't edit, share, 
 ## Films recorded with OBS
 
 An OBS recording (.mp4 or .mkv, usually in the user's Videos folder) has the film on audio track 1 and the user's
-microphone on track 2. Turn it into a transcript first, from the Parrot folder:
+microphone on track 2. Turning it into a transcript needs a copy of the
+[Parrot project](https://github.com/Bartanakin/parrot-remake) on this computer. Do that first, from its folder:
 
 ```powershell
 .whisper\Scripts\python scripts\film\transcribe.py "C:\path\to\recording.mp4"

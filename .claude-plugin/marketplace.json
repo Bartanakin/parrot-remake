@@ -1,0 +1,8 @@
+{
+  "name": "parrot-remake",
+  "owner": { "name": "Bartanakin" },
+  "metadata": { "description": "The Parrot vocabulary app's skills for Claude" },
+  "plugins": [
+    { "name": "parrot", "source": "./plugin", "description": "Fill in Parrot words, find words in transcripts, and take the tour" }
+  ]
+}

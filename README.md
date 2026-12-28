@@ -30,7 +30,7 @@ flowchart TB
         ext["Firefox extension<br/>+ Parrot button"]
         subgraph pc["Claude Code on the PC"]
             direction TB
-            skills["Two skills for words<br/>from-transcript, fill-in"]
+            skills["Parrot plugin<br/>from-transcript, fill-in"]
             table["Table in the right panel<br/>you correct and say yes"]
             skills --> table
         end
@@ -99,9 +99,9 @@ GitHub holds only code. Your words, photos, keys and transcripts never go there.
 
 ## New to Parrot?
 
-In Claude Code in this folder, ask “show me around Parrot”. Claude walks you through the app one small step at a time, on your phone or computer, in English or Polish. It uses `.claude/skills/parrot-tour/SKILL.md`.
+With the plugin (section 6), ask Claude “show me around Parrot”. Claude walks you through the app one small step at a time, on your phone or computer, in English or Polish. It uses `plugin/skills/parrot-tour/SKILL.md`.
 
-Without a copy of this project, give Claude (or another assistant that can open links) [the guide itself](https://raw.githubusercontent.com/Bartanakin/parrot-remake/master/.claude/skills/parrot-tour/SKILL.md) and ask it to guide you by it. The owner of the Google Cloud project has to add your Google account as a test user first.
+Without the plugin, give Claude (or another assistant that can open links) [the guide itself](https://raw.githubusercontent.com/Bartanakin/parrot-remake/master/plugin/skills/parrot-tour/SKILL.md) and ask it to guide you by it. The owner of the Google Cloud project has to add your Google account as a test user first.
 
 ## Data
 
@@ -159,19 +159,24 @@ Parrot online is an MCP server: it lets Claude read and add words without a brow
 
 In the terminal version of Claude Code: `claude mcp add --transport http parrot https://parrot.bartanakin.workers.dev/mcp`, then `/mcp` to sign in.
 
+Then add the **Parrot plugin**: three skills that tell Claude how to fill in words, read transcripts and show a new user around. The connector tells every new session to use them, or to offer them if they are missing.
+
+- **Claude on the web or the desktop app:** **Customize** → **Plugins** → **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`, then add **parrot**.
+- **Terminal:** `/plugin marketplace add Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`.
+
 While the Google project is in **Testing**, Google ends the sign-in after 7 days; connect again then.
 
 **Don't remove Parrot from your Google account's connected apps:** Google may then delete its hidden Drive folder, with all your words. To disconnect Claude, use its connector settings.
 
 ### 7. Filling in fields with Claude (optional)
 
-In Claude Code in this folder, with Parrot connected, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the right panel of the Claude desktop app), and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
+With the connector and the plugin (section 6), ask Claude to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the right panel of the Claude desktop app), and saves what you agree to. It uses `plugin/skills/parrot-fill-in/SKILL.md`.
 
 “Fill in my scratch list” prepares the words you jotted down and shows them in the right panel, where you can correct them. They are saved only once you agree, and you see them again in the Cambridge form when you pair each word. Claude also helps you recall where you met each one, from your note, the date and what you added around then. A note of a word or two when you jot it down helps most.
 
 ### 8. Words from a transcript (optional)
 
-Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) or name a recording in Google Recorder, and ask Claude Code in this folder to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md` and the Parrot connector. It shows you the words in a table to correct first, and adds them once you agree. They wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
+Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) or name a recording in Google Recorder, and ask Claude to find the words: it uses `plugin/skills/parrot-from-transcript/SKILL.md` and the Parrot connector. It shows you the words in a table to correct first, and adds them once you agree. They wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
 
 ### 9. Words from films on a PC (optional)
 
@@ -209,7 +214,7 @@ To set it up, with a free Cloudflare account:
 | `npm run check:cambridge` | Reads three live Cambridge entries and prints what Parrot extracts. Run it if saving stops working: Cambridge may have changed its pages. |
 | `npm run build` | Type-check, then build `dist/app` and `dist/extension`. |
 
-Code: `src/shared` (data model, Google Drive, Cambridge reader), `src/extension`, `src/app`, `mcp` (Claude's tools), `server` (Parrot online).
+Code: `src/shared` (data model, Google Drive, Cambridge reader), `src/extension`, `src/app`, `mcp` (Claude's tools), `server` (Parrot online), `plugin` (Claude's skills and the table for the right panel).
 
 ## Known limits
 

@@ -49,7 +49,7 @@ test("a text without a translation stays English, and values are put in untouche
 });
 
 test("the tour skill names the buttons as the app does", () => {
-  const skill = readFileSync(join(src, "../.claude/skills/parrot-tour/SKILL.md"), "utf8");
+  const skill = readFileSync(join(src, "../plugin/skills/parrot-tour/SKILL.md"), "utf8");
   const rows = [...skill.split("## Button names")[1].matchAll(/^\| (.+?) \| (.+?) \|\r?$/gm)].slice(1).map((m) => [m[1], m[2]]);
   assert.ok(rows.length > 25);
   const plain = (s: string) => s.replace("&amp;", "&").replace(" ↗", "");

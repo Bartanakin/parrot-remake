@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -64,6 +65,17 @@ beforeEach(() => {
     scratch: { S: { id: "S", text: "flop", addedAt: "2026-01-01" } },
   };
   file = JSON.stringify(store);
+});
+
+test("a new session is told to use the plugin's skills, by their real names", () => {
+  const note = client.getInstructions()!;
+  assert.ok(note.length < 2000, `${note.length} characters`);
+  const skills = readdirSync("plugin/skills");
+  assert.deepEqual([...note.matchAll(/^- (parrot-[a-z-]+):/gm)].map((m) => m[1]).sort(), skills.sort());
+  const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
+  const [market, plugin] = [read(".claude-plugin/marketplace.json"), read("plugin/.claude-plugin/plugin.json")];
+  assert.ok(note.includes(`/plugin install ${plugin.name}@${market.name}`));
+  assert.equal(market.plugins[0].name, plugin.name);
 });
 
 test("offers the six tools; only correcting the scratch list replaces anything", async () => {
