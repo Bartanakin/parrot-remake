@@ -156,7 +156,7 @@ export function photoField(saved: Photo[], picture: Picture | undefined, usePict
     buttons.replaceChildren(
       button("parrot-secondary", "📷 Add photo", () => file.click()),
       ...(offered ? [button("parrot-secondary", loading ? "Getting the picture…" : "🖼 Use Cambridge's picture", takePicture)] : []),
-      el("small", { textContent: "or press Ctrl+V here" }),
+      el("small", { className: "parrot-keys", textContent: "or press Ctrl+V here" }),
     );
   }
 

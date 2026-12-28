@@ -125,3 +125,21 @@ body:has(.parrot-form) .parrot-pair { display: none; }
 .parrot-photos figure button { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font: 12px/24px system-ui, sans-serif; cursor: pointer; }
 .parrot-photo-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .parrot-photos:not(:empty) + .parrot-photo-buttons { margin-top: 8px; }
+
+/* A phone: the tone map and the similar words get the whole width. */
+@media (max-width: 480px) {
+  .parrot-form { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); padding: 14px 14px 0; }
+  .parrot-form > .parrot-actions { margin: 12px -14px 0; padding: 10px 14px; }
+  .parrot-row:is(.parrot-tone, :has(.parrot-photos), :has(.parrot-similar)) { grid-template-columns: 1fr; gap: 4px; }
+  .parrot-report { left: 10px; right: 10px; width: auto; }
+}
+/* A finger instead of a mouse and keyboard. */
+@media (pointer: coarse) {
+  .parrot-save { padding: 7px 14px; font-size: 14px; }
+  .parrot-field { padding: 9px 10px; font-size: 16px; }
+  select.parrot-field { height: 44px; padding-block: 0; }
+  .parrot-primary, .parrot-secondary { padding: 10px 16px; font-size: 15px; }
+  .parrot-link { padding: 9px 8px; }
+  .parrot-chip { padding: 6px 12px; font-size: 14px; }
+  .parrot-keys { display: none; }
+}

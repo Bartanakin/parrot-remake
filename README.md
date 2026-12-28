@@ -142,6 +142,7 @@ npm run build
   3. Submit both on [addons.mozilla.org](https://addons.mozilla.org/developers/addon/submit/distribution), choosing **On your own**. Download the signed `.xpi` when Mozilla's email comes.
   4. `npm run ext:release -- "path to the signed .xpi"`, commit, `npm run server:deploy`. Never change the `id` or `update_url` in the manifest: installed copies and the Google sign-in depend on them.
 - If Firefox asks, allow access to `dictionary.cambridge.org` and `www.googleapis.com`.
+- **On Android** Firefox has no sign-in window for extensions, so Parrot signs in through a tab that returns to `/firefox/signed-in` on Parrot's address. Add that full address to the web client's **Authorized redirect URIs** in the Google console.
 
 ### 4. Web app on PC and Android
 

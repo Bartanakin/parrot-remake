@@ -137,7 +137,7 @@ function openForm(draft: WordDraft, picture: Picture | undefined, onSaved: () =>
     el("div", { className: "parrot-row parrot-tone" }, "📷 Photos", photos.el),
     el("div", { className: "parrot-row parrot-tone" }, "🎨 Tone", el("div", {}, toneSlot, toneNote)),
     el("div", { className: "parrot-row parrot-tone" }, "🔀 Similar", similar.el),
-    el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { textContent: "Enter saves · Shift+Enter new line · Esc closes" })),
+    el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { className: "parrot-keys", textContent: "Enter saves · Shift+Enter new line · Esc closes" })),
   );
 
   const close = () => {

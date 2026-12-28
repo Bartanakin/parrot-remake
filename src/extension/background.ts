@@ -4,11 +4,12 @@ import { similarOf } from "../shared/similar.ts";
 import { applyOps, emptyStore, scratchItems, wordsInList } from "../shared/store.ts";
 import { DRIVE_SCOPE, type Op, type Store } from "../shared/types.ts";
 import type { PhotoResult, Request, SaveResult, Status } from "./messages.ts";
+import { type Pass, readPass, tabSignIn } from "./signin.ts";
 
 declare const __GOOGLE_CLIENT_ID__: string;
 
 interface Local {
-  token?: { value: string; expiresAt: number };
+  token?: Pass;
   pending?: Op[];
   store?: Store;
   lastListId?: string;
@@ -19,20 +20,31 @@ const local = {
   set: (v: Local) => browser.storage.local.set(v as Record<string, unknown>),
 };
 
+/** Firefox's own sign-in window. Firefox on Android doesn't have one. */
+const { identity } = browser as { identity?: typeof browser.identity };
+const RETURN_TO = identity?.getRedirectURL() ?? "https://parrot.bartanakin.workers.dev/firefox/signed-in";
+const throughTab = identity
+  ? undefined
+  : tabSignIn({
+      tabs: browser.tabs,
+      returnTo: RETURN_TO,
+      expected: {
+        get: async () => (await browser.storage.local.get("signingIn")).signingIn as string | undefined,
+        set: (signingIn) => (signingIn ? browser.storage.local.set({ signingIn }) : browser.storage.local.remove("signingIn")),
+      },
+      late: (token) => void local.set({ token }).then(() => flush(false)).catch(() => {}),
+    });
+
 async function authorize(interactive: boolean): Promise<string> {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", __GOOGLE_CLIENT_ID__);
   url.searchParams.set("response_type", "token");
-  url.searchParams.set("redirect_uri", browser.identity.getRedirectURL());
+  url.searchParams.set("redirect_uri", RETURN_TO);
   url.searchParams.set("scope", DRIVE_SCOPE);
   if (!interactive) url.searchParams.set("prompt", "none");
-  const redirect = await browser.identity.launchWebAuthFlow({ url: url.href, interactive });
-  const params = new URLSearchParams(new URL(redirect).hash.slice(1));
-  const value = params.get("access_token");
-  if (!value) throw new Error(params.get("error") ?? "Google sign-in failed");
-  const expiresAt = Date.now() + (Number(params.get("expires_in") ?? 3600) - 60) * 1000;
-  await local.set({ token: { value, expiresAt } });
-  return value;
+  const token = throughTab ? await throughTab(url, !interactive) : readPass(await identity!.launchWebAuthFlow({ url: url.href, interactive }));
+  await local.set({ token });
+  return token.value;
 }
 
 async function getToken(interactive: boolean): Promise<string> {
@@ -62,7 +74,7 @@ async function status(error?: string): Promise<Status> {
     wordCount: words.length,
     learntCount: words.filter((w) => w.learntAt).length,
     lists: store.lists.map((l) => ({ id: l.id, name: l.name, count: wordsInList(store, l.id).length })),
-    redirectUrl: browser.identity.getRedirectURL(),
+    redirectUrl: RETURN_TO,
     clientIdSet: !!__GOOGLE_CLIENT_ID__,
     error,
   };

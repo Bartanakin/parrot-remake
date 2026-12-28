@@ -13,7 +13,7 @@
     "build:widget": "node scripts/build-widget.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.mcp.json && tsc -p tsconfig.server.json",
     "check:cambridge": "node scripts/check-cambridge.mjs file:./src/shared/cambridge.ts",
-    "test": "node --experimental-strip-types --test src/shared/*.test.ts src/widget/*.test.ts mcp/*.test.ts server/*.test.ts",
+    "test": "node --experimental-strip-types --test src/shared/*.test.ts src/widget/*.test.ts src/extension/*.test.ts mcp/*.test.ts server/*.test.ts",
     "server:dev": "npm run build:app && wrangler dev",
     "server:deploy": "npm run build:app && wrangler deploy"
   },
