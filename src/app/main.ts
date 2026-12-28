@@ -584,6 +584,12 @@ function pick(id: string, on: boolean) {
   app.querySelector<HTMLInputElement>(`[data-pick="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 
+/** The pages Google asks every public app to have. They are plain files, outside the app. */
+const legal = () => {
+  const at = language() === "pl" ? "#pl" : "";
+  return `<p class="muted legal"><a href="/privacy${at}">${tr("Privacy policy")}</a> · <a href="/terms${at}">${tr("Terms of service")}</a></p>`;
+};
+
 function home(): string {
   const store = getStore();
   const learnt = learntWords(store).length;
@@ -619,6 +625,7 @@ function home(): string {
         })
         .join("")}
     </ul>
+    ${legal()}
   </main>`;
 }
 
@@ -856,6 +863,7 @@ function settings(from?: View): string {
       <button data-act="savekey">${tr("Save key")}</button>
       <p class="muted">${tr("Get a key: sign in at {link} (a Claude Console account, separate from claude.ai; it needs a little prepaid credit under Billing). Add the key on each device where you want AI context.", { link: `<a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com → API keys</a>` })}</p>
     </div>
+    ${legal()}
   </main>`;
 }
 

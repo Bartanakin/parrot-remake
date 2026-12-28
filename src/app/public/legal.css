@@ -1,0 +1,8 @@
+/* The privacy policy and the terms: plain pages that work without the app. */
+:root { color-scheme: light dark; }
+body { max-width: 40em; margin: 0 auto; padding: 16px 20px 64px; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size: 26px; line-height: 1.25; }
+h2 { margin-top: 1.6em; font-size: 19px; }
+section + section { margin-top: 56px; padding-top: 24px; border-top: 1px solid #8886; }
+a { color: #2f7d4f; }
+@media (prefers-color-scheme: dark) { a { color: #7fd0a0; } }
