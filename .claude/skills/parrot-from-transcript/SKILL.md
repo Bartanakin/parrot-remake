@@ -1,6 +1,6 @@
 ---
 name: parrot-from-transcript
-description: Finds the words and phrases the user asked to save in a transcript of their recording (a book being read, or a film or video being watched), shows them in a table to correct, and once the user agrees puts them on the scratch list of the Parrot vocabulary app through the parrot MCP server. Use when the user gives you a transcript (.txt, .srt, .vtt, .md or pasted text) or names a recording in Google Recorder (recorder.google.com) or an OBS recording of a film, and wants the words from it for Parrot, their vocabulary or their scratch list.
+description: Finds the words and phrases the user asked to save in a transcript of their recording (a book being read, or a film or video being watched), shows them in a table to correct, and once the user agrees puts them on the scratch list of the Parrot vocabulary app through the Parrot connector. Use when the user gives you a transcript (.txt, .srt, .vtt, .md or pasted text) or names a recording in Google Recorder (recorder.google.com) or an OBS recording of a film, and wants the words from it for Parrot, their vocabulary or their scratch list.
 ---
 
 # From a transcript to Parrot drafts
@@ -19,7 +19,7 @@ corrects them in a table. Later they pair each one with its Cambridge Dictionary
 3. Work out each word from the request **and the text around it**, as described below.
 4. Check the drafts: every item has `word` and `meaning`, every number is between -1 and 1, and the number of items
    matches the requests you found.
-5. Look the words up with `find_words`, a tool of the `parrot` MCP server, to see which ones the user already has.
+5. Look the words up with `find_words`, a tool of the Parrot connector, to see which ones the user already has.
 6. Show the drafts in the right panel, as "The table" below says, about 20 at a time, and wait. **Nothing goes to Parrot before the
    user agrees.** If you can show no table there or in the conversation, write a plain one: word, meaning, Polish, tone in words,
    context, and which ones they already have.
@@ -30,8 +30,8 @@ corrects them in a table. Later they pair each one with its Cambridge Dictionary
 8. Then add the agreed ones with `add_drafts`. Words the user already has but wants with another meaning go in a separate
    call with `also_known`. Tell the user which words were added and which were left out.
 9. If the tools aren't there or report a problem, still show the table, then write the drafts to `transcripts/<transcript name>-parrot.json`, so
-   the work isn't lost, and say what is wrong: the server starts with a new session in the Parrot folder, and
-   `README.md`, "MCP server", covers the sign-in. Git ignores that folder; the repository is public, so never put a
+   the work isn't lost, and say what is wrong: the user connects Parrot in Claude's connector settings, as
+   `README.md`, "Connect Claude", says. Git ignores that folder; the repository is public, so never put a
    transcript or its words anywhere git would pick it up.
 10. With the table, list the requests you left out, with the reason.
 

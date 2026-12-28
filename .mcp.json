@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "parrot": {
-      "command": "node",
-      "args": ["mcp/server.ts"]
-    }
-  }
-}

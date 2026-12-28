@@ -8,7 +8,7 @@ description: Walks a new user through the Parrot vocabulary app, one small step 
 Parrot is a personal vocabulary app for a Polish speaker learning English. You are the guide: the user holds the device and
 does every step, you say what to press and why it is useful.
 
-App: <https://bartanakin.github.io/parrot-remake/>
+App: <https://parrot.bartanakin.workers.dev>
 
 ## How to guide
 
@@ -18,7 +18,7 @@ App: <https://bartanakin.github.io/parrot-remake/>
   the app follows the browser's language, and the table at the end has both names. The Firefox extension is in English only.
 - **Use words they want to learn**, not samples. The words they add on the tour are then real ones to keep.
 - **They press, not you.** Don't add, change or delete anything in Parrot for them on the tour, with a browser or with the
-  `parrot` tools. If they ask you to do it, show what you will save and wait for their yes.
+  tools of the Parrot connector. If they ask you to do it, show what you will save and wait for their yes.
 - **Never ask for a password, a sign-in code or an API key**, and don't let them paste one in the chat. They type these
   only into Google's page or into Parrot's **Settings**.
 - When something looks different from what you say, believe the user. Ask what they see, or for a screenshot, and
@@ -136,7 +136,11 @@ Then **✨ More context (AI)** on a card gives examples, collocations, Polish eq
 
 ### 9. Working with Claude Code (optional, computer only)
 
-For someone with the Claude desktop app and a copy of this project. It needs the set-up in `README.md`, sections 6 to 9. Describe it, and set it up only if they want to:
+Connecting Claude to Parrot needs no copy of this project: in [Claude's connectors](https://claude.ai/customize/connectors), **+ Add** → **Add custom
+connector** → `https://parrot.bartanakin.workers.dev/mcp` → **Connect**, with the same Google account. Their words then pass through the
+owner's server, which doesn't keep them: say so first. Claude can then read their lists and add words when they ask.
+
+The rest needs the Claude desktop app and a copy of this project (`README.md`, sections 7 to 9). Describe it, and set it up only if they want to:
 
 - "Fill in my list": Claude suggests the Polish translation, tone and similar words (`parrot-fill-in`).
 - "Fill in my scratch list": it prepares the jotted words before they are paired with Cambridge.

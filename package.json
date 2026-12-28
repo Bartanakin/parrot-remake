@@ -13,8 +13,7 @@
     "check:cambridge": "node scripts/check-cambridge.mjs file:./src/shared/cambridge.ts",
     "test": "node --experimental-strip-types --test src/shared/*.test.ts src/widget/*.test.ts mcp/*.test.ts server/*.test.ts",
     "server:dev": "npm run build:app && wrangler dev",
-    "server:deploy": "npm run build:app && wrangler deploy",
-    "mcp:signin": "node mcp/signin.ts"
+    "server:deploy": "npm run build:app && wrangler deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

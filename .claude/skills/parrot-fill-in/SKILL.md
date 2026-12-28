@@ -1,13 +1,13 @@
 ---
 name: parrot-fill-in
-description: Suggests one Polish translation, the tone (formality, attitude) and similar words for words saved in the Parrot vocabulary app, and saves them through the parrot MCP server once the user agrees. Also prepares suggestions for the words the user jotted down on the scratch list, before they pair them with Cambridge, and helps them recall where they met each one. Use when the user asks to fill in, translate, prepare or suggest fields for their Parrot words, one of their lists or their scratch list.
+description: Suggests one Polish translation, the tone (formality, attitude) and similar words for words saved in the Parrot vocabulary app, and saves them through the Parrot connector once the user agrees. Also prepares suggestions for the words the user jotted down on the scratch list, before they pair them with Cambridge, and helps them recall where they met each one. Use when the user asks to fill in, translate, prepare or suggest fields for their Parrot words, one of their lists or their scratch list.
 ---
 
 # Filling in Parrot words
 
 Parrot is a vocabulary app for a Polish speaker learning English. You suggest values for words that lack them, the
-user checks them here, and you save them with the tools of the `parrot` MCP server. If those tools aren't there, say
-so: the server starts with a new session in the Parrot folder, and `README.md`, "MCP server", says how to set it up.
+user checks them here, and you save them with the tools of the Parrot connector. If those tools aren't there, or
+Google's sign-in has ended, say so: the user connects Parrot in Claude's connector settings, as `README.md`, "Connect Claude", says.
 
 **One rule everywhere: nothing is saved in Parrot before the user has seen it and said yes.** Pressing the button and writing
 "done", without comments, is that yes. A request to fill something in is not.

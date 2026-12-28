@@ -1,29 +1,20 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Store, Word } from "../src/shared/types.ts";
-import { accessToken, finishSignIn, forgetAccess, signInUrl, tokenFile } from "./google.ts";
 import { parrotServer, turns } from "./tools.ts";
 
-/** A pretend Google: one token endpoint and one Drive file. */
+/** A pretend Google Drive with one file. Signing in is tested with the server, in server/server.test.ts. */
 let file: string | undefined;
 let uploads = 0;
 let expireOnce = false;
-let grant: Record<string, unknown> = {};
-let asked: URLSearchParams[] = [];
+let refused = 0;
 const realFetch = globalThis.fetch;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = String(input);
-  if (url === "https://oauth2.googleapis.com/token") {
-    asked.push(init.body as URLSearchParams);
-    return json(grant, grant.error ? 400 : 200);
-  }
   if (expireOnce) {
     expireOnce = false;
     return json({}, 401);
@@ -44,7 +35,6 @@ const word = (id: string, headword: string, extra: Partial<Word> = {}): Word => 
 });
 const saved = () => JSON.parse(file!) as Store;
 
-const folder = mkdtempSync(join(tmpdir(), "parrot-mcp-"));
 const client = new Client({ name: "test", version: "1" });
 const call = async (name: string, args: Record<string, unknown> = {}) => {
   const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
@@ -52,22 +42,16 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
 };
 
 before(async () => {
-  process.env.PARROT_CONFIG = folder;
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await parrotServer({ token: accessToken, refused: forgetAccess, inTurn: turns() }).connect(a);
+  await parrotServer({ token: async () => "a", refused: () => void refused++, inTurn: turns() }).connect(a);
   await client.connect(b);
 });
 after(async () => {
   await client.close();
   globalThis.fetch = realFetch;
-  rmSync(folder, { recursive: true });
 });
 beforeEach(() => {
-  writeFileSync(join(folder, "google-client.json"), JSON.stringify({ installed: { client_id: "id", client_secret: "secret" } }));
-  writeFileSync(tokenFile(), JSON.stringify({ refresh_token: "r" }));
-  forgetAccess();
-  grant = { access_token: "a", expires_in: 3600 };
-  [uploads, expireOnce, asked] = [0, false, []];
+  [uploads, expireOnce, refused] = [0, false, 0];
   const store: Store = {
     version: 1,
     updatedAt: "2026-01-01",
@@ -204,24 +188,8 @@ test("an account without Parrot words is refused, not given a new file", async (
   assert.equal(uploads, 0);
 });
 
-test("access is renewed when Google ends it early, and an ended sign-in says what to do", async () => {
+test("when Google refuses the access, new access is asked for once and the work goes on", async () => {
   expireOnce = true;
   assert.equal((await call("read_list")).error, undefined);
-  assert.equal(asked.length, 2);
-  forgetAccess();
-  grant = { error: "invalid_grant" };
-  assert.match((await call("read_list")).error!, /npm run mcp:signin/);
-  rmSync(tokenFile());
-  assert.match((await call("read_list")).error!, /isn't signed in/);
-});
-
-test("signing in keeps only the lasting token, and never puts the secret in the address", async () => {
-  const google = { client_id: "id", client_secret: "secret" };
-  const url = new URL(signInUrl(google, "http://127.0.0.1:5", "s", "verifier"));
-  assert.ok(!url.href.includes("secret"));
-  assert.equal(url.searchParams.get("scope"), "https://www.googleapis.com/auth/drive.appdata");
-  grant = { access_token: "a", refresh_token: "lasting", expires_in: 3600 };
-  await finishSignIn(google, "code", "http://127.0.0.1:5", "verifier");
-  assert.equal(asked[0].get("code_verifier"), "verifier");
-  assert.deepEqual(JSON.parse(readFileSync(tokenFile(), "utf8")), { refresh_token: "lasting" });
+  assert.equal(refused, 1);
 });

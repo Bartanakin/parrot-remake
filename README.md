@@ -32,10 +32,10 @@ flowchart TB
             direction TB
             skills["Two skills for words<br/>from-transcript, fill-in"]
             table["Table in the right panel<br/>you correct and say yes"]
-            mcp["MCP server<br/>reads and saves words"]
             skills --> table
-            table -->|"only after your yes"| mcp
         end
+        mcp["Parrot online<br/>MCP server for Claude"]
+        table -->|"only after your yes"| mcp
     end
 
     drive[("3 · Google Drive<br/>hidden Parrot folder:<br/>words and photos")]
@@ -68,8 +68,8 @@ Behind the scenes, this is how the code reaches each part, and what lets it into
 ```mermaid
 flowchart LR
     repo["GitHub repository<br/>code and skills"]
-    actions["GitHub Actions<br/>tests, then builds"]
-    pages["GitHub Pages<br/>hosts the web app"]
+    actions["GitHub Actions<br/>runs the tests"]
+    cloudflare["Cloudflare Workers<br/>hosts Parrot online"]
     cdn["jsDelivr<br/>serves the table's code"]
     table["Claude's table"]
     google["Google Cloud project<br/>sign-in, Drive API"]
@@ -80,9 +80,10 @@ flowchart LR
         mcp["MCP server"]
     end
 
-    repo -->|"push to master"| actions --> pages --> app
+    repo -->|"push to master"| actions
     repo -->|"built on the PC"| ext
-    repo -->|"runs on the PC"| mcp
+    repo -->|"npm run server:deploy"| cloudflare --> mcp
+    cloudflare --> app
     repo -->|"version tag"| cdn --> table
     signed --> google
 
@@ -90,7 +91,7 @@ flowchart LR
     classDef outside fill:#eceff3,stroke:#8a94a3,color:#1f2733
     classDef group fill:none,stroke:#8a94a3
     class app,ext,mcp,table mine
-    class repo,actions,pages,cdn,google outside
+    class repo,actions,cloudflare,cdn,google outside
     class signed group
 ```
 
@@ -117,7 +118,7 @@ Without a copy of this project, give Claude (or another assistant that can open 
 3. **Google Auth Platform → Branding / Audience**: user type **External**, leave it in **Testing**, and add your own Google account under **Test users**.
 4. **Data access**: add the scope `https://www.googleapis.com/auth/drive.appdata`.
 5. **Clients → Create client → Web application**:
-   - **Authorized JavaScript origins**: `http://localhost:5173`, `http://127.0.0.1:5173`, and later the address where you host the app (e.g. `https://<you>.github.io`).
+   - **Authorized JavaScript origins**: `http://localhost:5173`, `http://127.0.0.1:5173`, and later the address where you host the app (section 10).
    - **Authorized redirect URIs**: the address the extension shows in its popup (it looks like `https://<long-id>.extensions.allizom.org/`). Load the extension once (step 3) to see it.
 6. Copy the client ID into a file named `.env` in this folder:
 
@@ -142,34 +143,35 @@ npm run build
 
 Run it on this PC with `npm run dev` → <http://127.0.0.1:5173>.
 
-To use it on the phone, it needs an HTTPS address. Host the `dist/app` folder on any static host (GitHub Pages, Netlify, Cloudflare Pages), add that address to the Google client's JavaScript origins, open it in Chrome on Android and choose **Add to Home screen / Install app**.
+To use it on the phone, it needs an HTTPS address: open <https://parrot.bartanakin.workers.dev>, or your own (section 10), in Chrome on Android and choose **Add to Home screen / Install app**.
 
 ### 5. Claude (optional)
 
 Sign in at <https://platform.claude.com>, create an API key, and paste it in the app's **Settings** on each device where you want **More context**. A request costs about a cent.
 
-### 6. MCP server: Claude reads and adds words without a browser (optional)
+### 6. Connect Claude (optional)
 
-`mcp/server.ts` runs on your computer and works on the same Google Drive file as the app. Its tools can add drafts to the scratch list, look words up, read a list or the scratch list, and fill in empty fields. None of them deletes words or replaces what is on your cards. On the scratch list, a note you jotted down gives way to the full draft made from it, and Claude can correct a draft when you ask.
+Parrot online is an MCP server: it lets Claude read and add words without a browser. Its tools can add drafts to the scratch list, look words up, read a list or the scratch list, and fill in empty fields. None of them deletes words or replaces what is on your cards. On the scratch list, a note you jotted down gives way to the full draft made from it, and Claude can correct a draft when you ask.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in the **same project** as before: **Create client** → **Desktop app** → **Download JSON**.
-2. Save that file as `google-client.json` in a folder named `.parrot` in your user folder (`C:\Users\you\.parrot`). It stays out of this repository.
-3. Run `npm run mcp:signin` and sign in with the Google account you use in Parrot.
-4. Start Claude Code in this folder and allow the `parrot` server from `.mcp.json`.
+1. Open [Claude's connectors](https://claude.ai/customize/connectors) → **+ Add** → **Add custom connector**.
+2. Paste `https://parrot.bartanakin.workers.dev/mcp`, or your own server's address (section 10). If it asks how to sign in, choose **OAuth**.
+3. Press **Connect** and sign in with the Google account you use in Parrot.
 
-While the Google project is in **Testing**, Google ends the sign-in after 7 days; run step 3 again then. To undo it, delete the `.parrot` folder and the Desktop client in the Google Cloud console.
+In the terminal version of Claude Code: `claude mcp add --transport http parrot https://parrot.bartanakin.workers.dev/mcp`, then `/mcp` to sign in.
 
-**Don't remove Parrot from your Google account's connected apps:** Google may then delete its hidden Drive folder, with all your words.
+While the Google project is in **Testing**, Google ends the sign-in after 7 days; connect again then.
+
+**Don't remove Parrot from your Google account's connected apps:** Google may then delete its hidden Drive folder, with all your words. To disconnect Claude, use its connector settings.
 
 ### 7. Filling in fields with Claude (optional)
 
-In Claude Code in this folder, with the MCP server on, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the right panel of the Claude desktop app), and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
+In Claude Code in this folder, with Parrot connected, ask to “fill in” one of your lists. Claude suggests one Polish translation, the tone and similar words for each word that lacks them, shows you a table to correct (with the tone map, in the right panel of the Claude desktop app), and saves what you agree to. It uses `.claude/skills/parrot-fill-in/SKILL.md`.
 
 “Fill in my scratch list” prepares the words you jotted down and shows them in the right panel, where you can correct them. They are saved only once you agree, and you see them again in the Cambridge form when you pair each word. Claude also helps you recall where you met each one, from your note, the date and what you added around then. A note of a word or two when you jot it down helps most.
 
 ### 8. Words from a transcript (optional)
 
-Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) or name a recording in Google Recorder, and ask Claude Code in this folder to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md` and the MCP server. It shows you the words in a table to correct first, and adds them once you agree. They wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
+Record yourself, saying “Parrot, save …” and the word when you want one. Put the transcript in `transcripts/` (git ignores that folder) or name a recording in Google Recorder, and ask Claude Code in this folder to find the words: it uses `.claude/skills/parrot-from-transcript/SKILL.md` and the Parrot connector. It shows you the words in a table to correct first, and adds them once you agree. They wait on the scratch list as drafts until you press **Pair with Cambridge** and save the right meaning with the Firefox extension.
 
 ### 9. Words from films on a PC (optional)
 
@@ -183,9 +185,9 @@ python -m venv .whisper
 
 In OBS: **Settings** → **Output** → **Advanced** → **Recording**, tick audio tracks 1 and 2. Then **Edit** → **Advanced Audio Properties**: Desktop Audio only on track 1, Mic/Aux only on track 2. Wear headphones, so that the microphone doesn't hear the film. The script writes the transcript to `transcripts/`, and section 8 takes over from there.
 
-### 10. Parrot online: one address for the app and for Claude (being tested)
+### 10. Run your own Parrot online (optional)
 
-`server/` runs on [Cloudflare Workers](https://workers.cloudflare.com/). It hosts the web app and is an MCP server at `/mcp`, so Claude can be connected by pasting an address, with nothing installed. It has the same tools as section 6.
+`server/` runs on [Cloudflare Workers](https://workers.cloudflare.com/). It hosts the web app and is an MCP server at `/mcp`, so Claude can be connected by pasting an address, with nothing installed (section 6).
 
 - Claude signs in to the server, and the server sends the person on to Google. Only apps published by claude.ai can ask to connect.
 - Words pass through the server between Google Drive and Claude. They are not stored or logged there. The person's Google sign-in is stored, encrypted with a key that only their own Claude connection has.
