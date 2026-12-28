@@ -162,8 +162,9 @@ In the terminal version of Claude Code: `claude mcp add --transport http parrot 
 Then add the **Parrot plugin**: three skills that tell Claude how to fill in words, read transcripts and show a new user around. The connector tells every new session to use them, or to offer them if they are missing.
 
 1. Open [Customize → Plugins](https://claude.ai/customize/plugins) on the web or in the desktop app.
-2. **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`, then add **parrot**.
-3. Optional: turn on **Sync automatically** for this marketplace, so that new versions come by themselves.
+2. **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`. This adds only the marketplace.
+3. Back on the **Plugins** page, under **From your marketplaces**, add **parrot**. It gets a green tick.
+4. Optional: under **Add** → **Manage marketplaces**, turn on **Sync automatically** for parrot-remake, so that new versions come by themselves.
 
 The plugin is then on your Claude account, so it also works in Claude Code when you are signed in with that account. Only if you use Claude Code without one, for example with an API key, install it on the computer: `/plugin marketplace add Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`. Claude Code uses a copy on the computer before the account's, so don't keep both.
 

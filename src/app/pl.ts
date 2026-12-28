@@ -57,8 +57,10 @@ export const pl: Record<string, string> = {
   "Open {link} and add a custom connector with this address:": "Otwórz {link} i dodaj własny konektor (custom connector) z tym adresem:",
   "Claude's connectors": "konektory Claude'a",
   "Press Connect and sign in with the Google account you use in Parrot.": "Naciśnij Connect i zaloguj się kontem Google, którego używasz w Parrocie.",
-  "In Claude, open Customize → Plugins → Add → Add marketplace → Add from a repository, enter this name, then add “parrot”:":
-    "W Claudzie otwórz Customize → Plugins → Add → Add marketplace → Add from a repository, wpisz tę nazwę, a potem dodaj „parrot”:",
+  "In Claude, open Customize → Plugins → Add → Add marketplace → Add from a repository and enter this name:":
+    "W Claudzie otwórz Customize → Plugins → Add → Add marketplace → Add from a repository i wpisz tę nazwę:",
+  "Back on the Plugins page, add “parrot” under “From your marketplaces”. A green tick appears on it.":
+    "Wróć na stronę Plugins i w części „From your marketplaces” dodaj „parrot”. Pojawi się przy nim zielony znacznik.",
   "Your words then pass through Parrot's server on their way to Claude. The server doesn't keep them.":
     "Twoje słowa przechodzą wtedy przez serwer Parrota w drodze do Claude'a. Serwer ich nie przechowuje.",
 

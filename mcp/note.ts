@@ -11,7 +11,7 @@ Before suggesting or saving anything, use the Parrot plugin's skill for the job:
 - parrot-tour: showing a new user around
 
 If you don't have these skills, tell the user once that the plugin gives better results, and how to add it. Never install it without their yes.
-Add it to their Claude account, not to one computer, also if they use Claude Code: at claude.ai/customize/plugins choose Add > Add marketplace > Add from a repository > Bartanakin/parrot-remake, then add "parrot". Optional: turn on "Sync automatically" there for new versions. Then start a new session.
+Add it to their Claude account, not to one computer, also if they use Claude Code: at claude.ai/customize/plugins choose Add > Add marketplace > Add from a repository > Bartanakin/parrot-remake. That adds only the marketplace: then add "parrot" under "From your marketplaces" on the Plugins page. Optional: "Sync automatically" under Add > Manage marketplaces, for new versions. Then start a new session.
 Only for Claude Code without a Claude account: /plugin marketplace add Bartanakin/parrot-remake, then /plugin install parrot@parrot-remake.
 Only reading words needs no plugin.
 

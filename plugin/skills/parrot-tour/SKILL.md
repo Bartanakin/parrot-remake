@@ -169,10 +169,12 @@ chats, on the web and in Claude Code, wherever they sign in with that account. T
 Code in a terminal:
 
 1. Open <https://claude.ai/customize/plugins> (**Customize** → **Plugins**).
-2. **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`, then add **parrot**.
-3. Optional, so that new versions come by themselves: turn on **Sync automatically** for this marketplace. Look under **Add** → **Manage
-   marketplaces**; if it isn't there, ask what they see. **Check for updates** fetches a new version by hand.
-4. Start a new chat or session, so that Claude sees the skills.
+2. **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`. This adds only the marketplace, not the plugin.
+3. Back on the **Plugins** page, under **From your marketplaces**, add **parrot**. A green tick appears on it. Under **Your plugins** there
+   should now be both **parrot** and the connector. The connector alone has no skills, so check this with them.
+4. Optional, so that new versions come by themselves: **Add** → **Manage marketplaces** → **⋯** beside **parrot-remake** → **Sync
+   automatically**. If it isn't there, ask what they see. **Check for updates** fetches a new version by hand.
+5. Start a new chat or session, so that Claude sees the skills.
 
 If you can see this guide as a skill, they have the plugin already, but perhaps only on this computer. If `claude plugin list` shows
 `parrot@parrot-remake`, that is a copy on the computer, and Claude Code uses it before the account's. Once the account has the plugin,

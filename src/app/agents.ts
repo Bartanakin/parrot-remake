@@ -24,7 +24,8 @@ export function agentsPage(): string {
       <ol>
         <li>${tr("Open {link} and add a custom connector with this address:", { link: link("https://claude.ai/customize/connectors", tr("Claude's connectors")) })} ${copyBox(server)}</li>
         <li>${tr("Press Connect and sign in with the Google account you use in Parrot.")}</li>
-        <li>${tr("In Claude, open Customize → Plugins → Add → Add marketplace → Add from a repository, enter this name, then add “parrot”:")} ${copyBox(PLUGIN)}</li>
+        <li>${tr("In Claude, open Customize → Plugins → Add → Add marketplace → Add from a repository and enter this name:")} ${copyBox(PLUGIN)}</li>
+        <li>${tr("Back on the Plugins page, add “parrot” under “From your marketplaces”. A green tick appears on it.")}</li>
       </ol>
       <p class="muted">${tr("Your words then pass through Parrot's server on their way to Claude. The server doesn't keep them.")}</p>
     </div>`;
