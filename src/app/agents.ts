@@ -16,7 +16,7 @@ export function agentsPage(): string {
     <div class="panel">
       <h3>${tr("Get a guided tour")}</h3>
       <p>${tr("Send this message to Claude, or to another AI assistant that can open links. It will guide you one step at a time.")}</p>
-      ${copyBox(tr("Show me around Parrot, an app for learning English words. Open this guide and lead me through it one step at a time, in English: {guide}", { guide: GUIDE }))}
+      ${copyBox(tr("Show me around Parrot, an app for learning English words. Open this guide and lead me through it one step at a time. Speak English to me. My app is in English too: {guide}", { guide: GUIDE }))}
     </div>
     <div class="panel">
       <h3>${tr("Let Claude work with your words")}</h3>

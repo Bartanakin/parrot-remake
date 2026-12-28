@@ -48,9 +48,11 @@ test("a text without a translation stays English, and values are put in untouche
   assert.equal(tr("Added “{word}”", { word: "{n} $&" }), "Added “{n} $&”");
 });
 
-test("the tour skill names the buttons as the app does", () => {
-  const skill = readFileSync(join(src, "../plugin/skills/parrot-tour/SKILL.md"), "utf8");
-  const rows = [...skill.split("## Button names")[1].matchAll(/^\| (.+?) \| (.+?) \|\r?$/gm)].slice(1).map((m) => [m[1], m[2]]);
+test("the tour names the buttons as the app does, with a file for each language", () => {
+  const tour = join(src, "../plugin/skills/parrot-tour");
+  assert.deepEqual(readdirSync(join(tour, "names")), ["pl.md"]); // a new language: check its file here too
+  assert.ok(readFileSync(join(tour, "SKILL.md"), "utf8").includes("names/pl.md"));
+  const rows = [...readFileSync(join(tour, "names/pl.md"), "utf8").matchAll(/^\| (.+?) \| (.+?) \|\r?$/gm)].slice(1).map((m) => [m[1], m[2]]);
   assert.ok(rows.length > 25);
   const plain = (s: string) => s.replace("&amp;", "&").replace(" ↗", "");
   const names = new Map(Object.entries(pl).map(([en, polish]) => [plain(en), plain(polish)]));

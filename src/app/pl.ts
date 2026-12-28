@@ -47,8 +47,8 @@ export const pl: Record<string, string> = {
   "Get a guided tour": "Daj się oprowadzić",
   "Send this message to Claude, or to another AI assistant that can open links. It will guide you one step at a time.":
     "Wyślij tę wiadomość do Claude'a albo innego asystenta AI, który potrafi otwierać linki. Poprowadzi Cię krok po kroku.",
-  "Show me around Parrot, an app for learning English words. Open this guide and lead me through it one step at a time, in English: {guide}":
-    "Oprowadź mnie po Parrocie, aplikacji do nauki angielskich słów. Otwórz ten przewodnik i prowadź mnie krok po kroku, po polsku: {guide}",
+  "Show me around Parrot, an app for learning English words. Open this guide and lead me through it one step at a time. Speak English to me. My app is in English too: {guide}":
+    "Oprowadź mnie po Parrocie, aplikacji do nauki angielskich słów. Otwórz ten przewodnik i prowadź mnie krok po kroku. Mów do mnie po polsku. Moja aplikacja też jest po polsku: {guide}",
   "Copy": "Kopiuj",
   "Copied": "Skopiowano",
   "Let Claude work with your words": "Pozwól Claude'owi pracować z Twoimi słowami",

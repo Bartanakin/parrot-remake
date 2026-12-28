@@ -16,8 +16,13 @@ App: <https://parrot.bartanakin.workers.dev>
 
 - **One step per message.** Say what to press, what they should see, and stop. Go on when they say it worked. A step is
   one or two actions, never a page of instructions.
-- **Speak their language**, Polish or English, whichever they write in. Name buttons exactly as their screen shows them:
-  the app follows the browser's language, and the table at the end has both names. The Firefox extension is in English only.
+- **Speak their language**, whichever they write in.
+- **Name buttons in one language only: the one their app is in.** Never give a name in two languages. Their first message usually
+  says which language the app is in. If it doesn't, take the language they write in, and if they don't see such a button, ask what they see.
+  This guide has the English names. For another language, open its file of names before the first step and use only those:
+  - Polish: `names/pl.md` beside this file, or <https://raw.githubusercontent.com/Bartanakin/parrot-remake/master/plugin/skills/parrot-tour/names/pl.md>
+
+  There is no file for other languages: Parrot shows English there. The Firefox extension is always in English.
 - **Use words they want to learn**, not samples. The words they add on the tour are then real ones to keep.
 - **They press, not you.** Don't add, change or delete anything in Parrot for them on the tour, with a browser or with the
   tools of the Parrot connector. If they ask you to do it, show what you will save and wait for their yes.
@@ -172,44 +177,3 @@ minutes). If they added a word only to try something, show them **Delete word** 
 
 **Never tell them to remove Parrot from their Google account's connected apps**: Google may then delete the hidden folder with all
 their words. **Sign out** in Settings is safe once the badge says everything is synced.
-
-## Button names
-
-| English | Polish |
-|---|---|
-| Sign in with Google | Zaloguj się przez Google |
-| Home | Start |
-| Learnt | Nauczone |
-| Settings | Ustawienia |
-| Synced with Google Drive | Zsynchronizowano z Dyskiem Google |
-| Reconnect | Połącz ponownie |
-| Jot down a word for later | Zanotuj słowo na później |
-| Add | Dodaj |
-| Scratch list | Brudnopis |
-| Pair with Cambridge | Połącz z Cambridge |
-| Save without Cambridge | Zapisz bez Cambridge |
-| New list | Nowa lista |
-| Add a word by hand | Dodaj słowo ręcznie |
-| Start a quiz | Rozpocznij quiz |
-| Continue the quiz | Kontynuuj quiz |
-| Select all | Zaznacz wszystkie |
-| Flip cards | Fiszki |
-| Listen & spell | Słuchaj i pisz |
-| Show meaning | Pokaż znaczenie |
-| Not yet | Jeszcze nie |
-| I know it | Umiem |
-| Learnt pile | Nauczone |
-| Learn it again | Ucz się znowu |
-| Your Polish translation | Twoje polskie tłumaczenie |
-| Your hint for the front of the card | Twoja podpowiedź na przód karty |
-| My context | Mój kontekst |
-| Add photo | Dodaj zdjęcie |
-| Paste image | Wklej obraz |
-| Tone | Ton |
-| Add a similar word | Dodaj podobne słowo |
-| More context (AI) | Więcej kontekstu (AI) |
-| Save key | Zapisz klucz |
-| Sign out | Wyloguj się |
-| Delete word | Usuń słowo |
-
-The full list is in `src/app/pl.ts`. Language can be changed in **Settings**.
