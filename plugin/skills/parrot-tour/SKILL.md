@@ -165,8 +165,17 @@ connector** → `https://parrot.bartanakin.workers.dev/mcp` → **Connect**, wit
 owner's server, which doesn't keep them: say so first. Claude can then read their lists and add words when they ask.
 
 The rest comes with the Parrot plugin. In Claude on the web or the desktop app: **Customize** → **Plugins** → **Add** → **Add marketplace** → **Add from
-a repository** → `Bartanakin/parrot-remake`, then add **parrot**. If they can see this guide as a skill, they have it already. Film recordings also need
-a copy of the project (`README.md`, section 9). Describe it, and set it up only if they want to:
+a repository** → `Bartanakin/parrot-remake`, then add **parrot**. In Claude Code in a terminal: `/plugin marketplace add
+Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`. If they can see this guide as a skill, they have it already. Film recordings also need
+a copy of the project (`README.md`, section 9).
+
+**Automatic updates (optional, Claude Code in a terminal).** Once the plugin is there, offer this in one sentence: the skills still
+change, and automatic updates are off unless they turn them on. If they want it: type `/plugin`, open the **Marketplaces** tab, select
+**parrot-remake** and turn auto-update on. New versions then load the next time they start Claude Code. If they'd rather not,
+go on; they can update by hand with `claude plugin marketplace update parrot-remake`, then `claude plugin update parrot@parrot-remake`.
+Don't offer it in the Claude app or on the web: we don't know of such a setting there.
+
+What Claude can then do. Describe it, and try it only if they want to:
 
 - "Fill in my list": Claude suggests the Polish translation, tone and similar words (`parrot-fill-in`).
 - "Fill in my scratch list": it prepares the jotted words before they are paired with Cambridge.
