@@ -1,5 +1,5 @@
 // Puts the extension that Mozilla has signed on Parrot's address, with the file that tells Firefox about the new version.
-// Usage: npm run ext:release -- "C:/Users/me/Downloads/signed.xpi", then commit and npm run server:deploy
+// Usage: npm run ext:release -- "C:/Users/me/Downloads/signed.xpi", then commit and push
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
@@ -56,4 +56,4 @@ writeFileSync(
     2,
   ) + "\n",
 );
-console.log(`Parrot ${manifest.version} is ready in ${dir}. Commit it and run npm run server:deploy.\nThe link to give people: ${address}`);
+console.log(`Parrot ${manifest.version} is ready in ${dir}. Commit and push it.\nThe link to give people: ${address}`);

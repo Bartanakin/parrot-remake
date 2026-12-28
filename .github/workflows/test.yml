@@ -1,4 +1,4 @@
-# Checks every push to master. Parrot itself is put online from the PC: npm run server:deploy.
+# Checks every push to master. Cloudflare puts Parrot online from the same push (README, section 10).
 name: Test
 
 on:

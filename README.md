@@ -82,7 +82,7 @@ flowchart LR
 
     repo -->|"push to master"| actions
     repo -->|"built on the PC"| ext
-    repo -->|"npm run server:deploy"| cloudflare --> mcp
+    repo -->|"push to master"| cloudflare --> mcp
     cloudflare --> app
     repo -->|"version tag"| cdn --> table
     signed --> google
@@ -140,7 +140,7 @@ npm run build
   1. Raise `version` in `src/extension/manifest.json` and commit.
   2. `npm run ext:pack` checks it and makes two files in `dist/firefox`: the extension and its source.
   3. Submit both on [addons.mozilla.org](https://addons.mozilla.org/developers/addon/submit/distribution), choosing **On your own**. Download the signed `.xpi` when Mozilla's email comes.
-  4. `npm run ext:release -- "path to the signed .xpi"`, commit, `npm run server:deploy`. Never change the `id` or `update_url` in the manifest: installed copies and the Google sign-in depend on them.
+  4. `npm run ext:release -- "path to the signed .xpi"`, commit and push. Never change the `id` or `update_url` in the manifest: installed copies and the Google sign-in depend on them.
 - If Firefox asks, allow access to `dictionary.cambridge.org` and `www.googleapis.com`.
 - **On Android** Firefox has no sign-in window for extensions, so Parrot signs in through a tab that returns to `/firefox/signed-in` on Parrot's address. Add that full address to the web client's **Authorized redirect URIs** in the Google console.
 
@@ -214,6 +214,7 @@ To set it up, with a free Cloudflare account:
 1. In the Google project, **Create client** → **Web application**, with the redirect URI `https://parrot.<your-subdomain>.workers.dev/google/callback`. Add `https://parrot.<your-subdomain>.workers.dev` to the JavaScript origins of the web app's own client.
 2. `npx wrangler login`, then `npx wrangler secret put GOOGLE_CLIENT_ID` and `npx wrangler secret put GOOGLE_CLIENT_SECRET`. They are kept by Cloudflare, never in this repository.
 3. `npm run server:deploy`.
+4. Optional, so that every push to master goes online by itself: in Cloudflare, **Workers** → **parrot** → **Settings** → **Build**, connect the repository. Build command `npm test && npm run build:app`, deploy command `npx wrangler deploy`, and the build variable `VITE_GOOGLE_CLIENT_ID` (the web app's client ID, the same as in `.env`). If a test fails or the ID is missing, the build stops and the version online stays.
 
 ## Development
 
