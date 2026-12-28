@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "parrot-app", "runtimeExecutable": "npx", "runtimeArgs": ["vite"], "port": 5173 }
+    { "name": "parrot-app", "runtimeExecutable": "npx", "runtimeArgs": ["vite"], "port": 5173 },
+    { "name": "parrot-server", "runtimeExecutable": "npm", "runtimeArgs": ["run", "server:dev"], "port": 8787 }
   ]
 }

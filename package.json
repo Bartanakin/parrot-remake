@@ -9,22 +9,28 @@
     "build:app": "vite build",
     "build:ext": "node scripts/build-extension.mjs",
     "build:widget": "node scripts/build-widget.mjs",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.mcp.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.mcp.json && tsc -p tsconfig.server.json",
     "check:cambridge": "node scripts/check-cambridge.mjs file:./src/shared/cambridge.ts",
-    "test": "node --experimental-strip-types --test src/shared/*.test.ts src/widget/*.test.ts mcp/*.test.ts",
+    "test": "node --experimental-strip-types --test src/shared/*.test.ts src/widget/*.test.ts mcp/*.test.ts server/*.test.ts",
+    "server:dev": "npm run build:app && wrangler dev",
+    "server:deploy": "npm run build:app && wrangler deploy",
     "mcp:signin": "node mcp/signin.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "@cloudflare/workers-oauth-provider": "^1.5.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@types/firefox-webext-browser": "^143.0.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "linkedom": "^0.18.15",
+    "miniflare": "^5.20261217.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "wrangler": "^4.177.0"
   }
 }

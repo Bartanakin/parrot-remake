@@ -8,8 +8,12 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// The server's own pages (Claude's sign-in) are never kept or answered from here.
+const SERVER = /^\/(mcp|authorize|oauth|google|\.well-known)(\/|$)/;
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (SERVER.test(url.pathname)) return;
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   // Network first so updates arrive; fall back to the cached copy when offline.
   e.respondWith(

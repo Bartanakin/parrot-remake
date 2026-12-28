@@ -183,16 +183,31 @@ python -m venv .whisper
 
 In OBS: **Settings** → **Output** → **Advanced** → **Recording**, tick audio tracks 1 and 2. Then **Edit** → **Advanced Audio Properties**: Desktop Audio only on track 1, Mic/Aux only on track 2. Wear headphones, so that the microphone doesn't hear the film. The script writes the transcript to `transcripts/`, and section 8 takes over from there.
 
+### 10. Parrot online: one address for the app and for Claude (being tested)
+
+`server/` runs on [Cloudflare Workers](https://workers.cloudflare.com/). It hosts the web app and is an MCP server at `/mcp`, so Claude can be connected by pasting an address, with nothing installed. It has the same tools as section 6.
+
+- Claude signs in to the server, and the server sends the person on to Google. Only apps published by claude.ai can ask to connect.
+- Words pass through the server between Google Drive and Claude. They are not stored or logged there. The person's Google sign-in is stored, encrypted with a key that only their own Claude connection has.
+- The app and the extension still talk to Google Drive directly.
+
+To set it up, with a free Cloudflare account:
+
+1. In the Google project, **Create client** → **Web application**, with the redirect URI `https://parrot.<your-subdomain>.workers.dev/google/callback`. Add `https://parrot.<your-subdomain>.workers.dev` to the JavaScript origins of the web app's own client.
+2. `npx wrangler login`, then `npx wrangler secret put GOOGLE_CLIENT_ID` and `npx wrangler secret put GOOGLE_CLIENT_SECRET`. They are kept by Cloudflare, never in this repository.
+3. `npm run server:deploy`.
+
 ## Development
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Web app at <http://127.0.0.1:5173>. Add `#demo` to the address to try sample words without Google. |
+| `npm run server:dev` | The online server at <http://localhost:8787>. Signing in needs a `.dev.vars` file with the two secrets (git ignores it). |
 | `npm test` | Tests for the list and sync logic. |
 | `npm run check:cambridge` | Reads three live Cambridge entries and prints what Parrot extracts. Run it if saving stops working: Cambridge may have changed its pages. |
 | `npm run build` | Type-check, then build `dist/app` and `dist/extension`. |
 
-Code: `src/shared` (data model, Google Drive, Cambridge reader), `src/extension`, `src/app`.
+Code: `src/shared` (data model, Google Drive, Cambridge reader), `src/extension`, `src/app`, `mcp` (Claude's tools), `server` (Parrot online).
 
 ## Known limits
 

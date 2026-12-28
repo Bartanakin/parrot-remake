@@ -1,0 +1,20 @@
+// Parrot online (Cloudflare Workers): the web app's files, and the MCP server for Claude at /mcp.
+// The two secrets, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, are set in Cloudflare and never written here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "parrot",
+  "send_metrics": false,
+  "main": "server/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist/app",
+    "run_worker_first": ["/mcp", "/mcp/*", "/authorize", "/oauth/*", "/google/*", "/.well-known/*"]
+  },
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "durable_objects": { "bindings": [{ "name": "CONNECTION", "class_name": "Connection" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Connection"] }],
+  "secrets": { "required": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] }
+}

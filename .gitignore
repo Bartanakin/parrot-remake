@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .env
+.dev.vars*
+.wrangler/
 
 # Secrets and local settings: never commit
 client-secret*

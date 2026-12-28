@@ -6,8 +6,8 @@ import { after, before, beforeEach, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Store, Word } from "../src/shared/types.ts";
-import { finishSignIn, forgetAccess, signInUrl, tokenFile } from "./google.ts";
-import { parrotServer } from "./tools.ts";
+import { accessToken, finishSignIn, forgetAccess, signInUrl, tokenFile } from "./google.ts";
+import { parrotServer, turns } from "./tools.ts";
 
 /** A pretend Google: one token endpoint and one Drive file. */
 let file: string | undefined;
@@ -54,7 +54,7 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
 before(async () => {
   process.env.PARROT_CONFIG = folder;
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await parrotServer().connect(a);
+  await parrotServer({ token: accessToken, refused: forgetAccess, inTurn: turns() }).connect(a);
   await client.connect(b);
 });
 after(async () => {
