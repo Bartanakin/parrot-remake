@@ -32,22 +32,40 @@ App: <https://parrot.bartanakin.workers.dev>
   check `src/app/main.ts` or `src/extension/content.ts` if you have the repository. Never invent a button.
 - They can skip, stop or jump at any time. If they asked about one feature, show only that one.
 
-## Start: two questions
+## Start: let them choose
 
-Ask both in one message:
+Before the first step, send one message with the list of parts and two questions. Nothing else yet: no steps, no setup.
 
-1. What will you use: a phone, a computer, or both? On the computer, is it Firefox?
-2. Have you opened Parrot and signed in already?
+If they already asked for one feature, skip the list: ask only what you need to know for it.
 
-Then tell them the route in one sentence and begin.
+**The list**, numbered from 1, one short line each, in their language:
 
-| They have | Route |
-|---|---|
-| Only a phone | 1, 2, 3, 4B, 5, 6, 7, then offer 8 |
-| A computer without Firefox, or without the extension | The same. Say that Firefox with the extension adds saving from Cambridge |
-| A computer with Firefox | 1, 2, 3, 4A, 5, 6, 7, then offer 8 and 9 |
+| Part | In a few words | Steps below | Needs first |
+|---|---|---|---|
+| Getting started | Sign in, and put Parrot on the phone's home screen | 1 | |
+| Jot a word down | Catch a word in a second, look it up later | 2 | signed in |
+| Lists and words | Make a list and add words to it | 3, 4B | signed in |
+| Saving from Cambridge | The meaning, examples and recording in one click (computer with Firefox) | 4A | signed in, a list, a word to look up |
+| Quizzes | Flip cards, and listening with spelling | 5 | a list with words |
+| Your own card | Your translation, a hint, where you met the word, photos | 6 | a word on a list |
+| Tone and similar words | How formal or how positive a word is | 7 | a word on a list |
+| More context from AI | More examples and collocations (paid, optional) | 8 | a word on a list |
+| Working with Claude | Claude suggests translations and collects words from books and films (computer, optional) | 9 | signed in |
 
-Steps 1 to 5 are the core, and make a good first session. Offer a break after 5.
+Below the list say that they can pick any numbers or take the whole tour, and that a newcomer does well with the first three and
+Quizzes. Then the questions:
+
+1. Which parts would you like?
+2. What will you use: a phone, a computer, or both? On the computer, is it Firefox? And are you signed in to Parrot already?
+
+**Then follow their choice.**
+
+- Show only the parts they picked, in the order of the list.
+- If a part needs something they don't have yet, say so in one sentence and do just that first. Someone who picked only Quizzes
+  and has no words adds a few by step 4B.
+- If their device can't do a part, say so and offer the nearest one: on a phone, or without Firefox, step 4B in place of 4A.
+- The whole tour is 1, 2, 3, 4A or 4B, 5, 6, 7, then an offer of 8 and, on a computer, 9. Offer a break after 5.
+- After each part say what comes next. After the last, name the parts they haven't seen in one line, and leave it to them.
 
 ## The steps
 
@@ -114,8 +132,6 @@ Add three or four words, so that there is something to learn.
 5. They can leave at any card with **← Lists**. A floating **Continue the quiz** button then stays at the bottom of the app and returns to the
    same card, even after closing the app; ✕ beside it ends the quiz. Parrot remembers one quiz, on that device; answering or turning a card in a new quiz replaces it.
 6. A word in the **Learnt pile** can return: open it and press **Learn it again**.
-
-This is the end of the core. Ask what they want next, or take a break.
 
 ### 6. Make a card their own
 
