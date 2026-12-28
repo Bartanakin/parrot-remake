@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Parrot</title>
     <style>
       body { width: 300px; margin: 0; padding: 14px; font: 14px/1.4 system-ui, sans-serif; color: #1f2a24; }
@@ -12,6 +13,13 @@
       .muted { color: #5c6b62; font-size: 12px; }
       .error { color: #8a2c20; }
       code { font-size: 11px; word-break: break-all; }
+      /* Firefox on Android shows this over the whole screen. */
+      @media (pointer: coarse) {
+        body { box-sizing: border-box; width: auto; font-size: 16px; }
+        h1 { font-size: 20px; }
+        button { margin: 4px 4px 4px 0; padding: 11px 18px; font-size: 16px; }
+        .muted { font-size: 14px; }
+      }
     </style>
   </head>
   <body>

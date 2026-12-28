@@ -71,6 +71,7 @@
   padding: 16px 20px 0;
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-block: 12px 84px; /* a field you type in is never behind the Save bar */
   border: 1px solid #2f7d4f;
   border-radius: 10px;
   background: #f6fbf7;
@@ -133,8 +134,8 @@ body:has(.parrot-form) .parrot-pair { display: none; }
   .parrot-row:is(.parrot-tone, :has(.parrot-photos), :has(.parrot-similar)) { grid-template-columns: 1fr; gap: 4px; }
   .parrot-report { left: 10px; right: 10px; width: auto; }
 }
-/* A finger instead of a mouse and keyboard. */
-@media (pointer: coarse) {
+/* A finger instead of a mouse and keyboard. content.ts asks the same question (onPhone). */
+@media (pointer: coarse), (max-width: 480px) {
   .parrot-save { padding: 7px 14px; font-size: 14px; }
   .parrot-field { padding: 9px 10px; font-size: 16px; }
   select.parrot-field { height: 44px; padding-block: 0; }

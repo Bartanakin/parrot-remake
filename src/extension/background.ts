@@ -130,8 +130,31 @@ async function savePhotos({ wordId, images }: { wordId: string; images: string[]
   }
 }
 
-async function handle(req: Request): Promise<Status | SaveResult | PhotoResult> {
+/** Saves and sign-ins under way. A background script that was stopped and started again has none. */
+let working = 0;
+
+async function handle(req: Request): Promise<Status | SaveResult | PhotoResult | boolean> {
+  if (req.kind === "working") return working > 0;
+  if (req.kind === "status" || req.kind === "photo") return answer(req);
+  working++;
+  try {
+    return await answer(req);
+  } finally {
+    working--;
+  }
+}
+
+async function answer(req: Exclude<Request, { kind: "working" }>): Promise<Status | SaveResult | PhotoResult> {
   switch (req.kind) {
+    case "finish":
+      try {
+        await flush(false);
+        const photoError = req.photos?.images.length ? await savePhotos(req.photos).then(() => undefined, message) : undefined;
+        return { ok: true, status: await status(), photoError };
+      } catch (e) {
+        const error = message(e);
+        return { ok: false, error, status: await status(error) };
+      }
     case "photo":
       try {
         return { url: await toDataUrl(await withToken((t) => downloadPhoto(t, req.id))) };

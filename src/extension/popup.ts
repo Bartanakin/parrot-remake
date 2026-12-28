@@ -1,5 +1,6 @@
 import { button, el } from "./dom.ts";
 import { send, type Status } from "./messages.ts";
+import { ask } from "./patience.ts";
 
 const root = document.getElementById("root")!;
 
@@ -24,7 +25,17 @@ function render(s: Status) {
 
 async function act(req: Parameters<typeof send>[0]) {
   root.textContent = "Working…";
-  render(await send<Status>(req));
+  working = true;
+  const s = await ask<Status>(req, { send });
+  working = false;
+  if (s) render(s);
+  else await show();
 }
 
-send<Status>({ kind: "status" }).then(render);
+let working = false;
+const show = () => send<Status>({ kind: "status" }).then(render);
+void show();
+// A sign-in that finished while nobody waited for it, or words that arrived meanwhile.
+browser.storage.local.onChanged.addListener((changed) => {
+  if (!working && ("token" in changed || "store" in changed || "pending" in changed)) void show();
+});

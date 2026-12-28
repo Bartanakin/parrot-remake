@@ -3,6 +3,10 @@ import type { Op, Photo, ScratchItem, SimilarWord, Tone } from "../shared/types.
 export type Request =
   /** photos: new pictures for a word, as data URLs. */
   | { kind: "save"; ops: Op[]; photos?: { wordId: string; images: string[] } }
+  /** Is a save or a sign-in under way? Asking also keeps the background script awake. Answers true or false. */
+  | { kind: "working" }
+  /** Finishes a save that was cut short, without asking you to sign in. photos: those that are still missing. */
+  | { kind: "finish"; photos?: { wordId: string; images: string[] } }
   | { kind: "photo"; id: string }
   | { kind: "status" }
   /** Fetches the latest from Google Drive, without asking you to sign in. */

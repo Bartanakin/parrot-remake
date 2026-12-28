@@ -7,6 +7,7 @@ import type { Op, ScratchItem, Tone, WordDraft } from "../shared/types.ts";
 import { button, el } from "./dom.ts";
 import { photoField, similarField } from "./fields.ts";
 import { type Request, send, type SaveResult, type Status } from "./messages.ts";
+import { patientSave } from "./patience.ts";
 
 const isEntryPage = /\/dictionary\/english\/[^/]+/.test(location.pathname);
 /** Where Cambridge sends you when it has no such entry. */
@@ -28,8 +29,21 @@ function toast(message: string, isError = false) {
   setTimeout(() => el.remove(), isError ? 8000 : 3000);
 }
 
-async function save(ops: Op[], photos?: Extract<Request, { kind: "save" }>["photos"]): Promise<SaveResult> {
-  const result = await send<SaveResult>({ kind: "save", ops, photos });
+/** Resolves at once if you are looking at this page, otherwise when you come back to it. */
+const lookedAt = () =>
+  new Promise<void>((resolve) => {
+    const look = () => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", look);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", look);
+    look();
+  });
+
+/** had: how many of the word's photos stay, not counting the new ones. */
+async function save(ops: Op[], photos?: Extract<Request, { kind: "save" }>["photos"], had?: number): Promise<SaveResult> {
+  const result = await patientSave({ kind: "save", ops, photos }, { send, had, back: lookedAt });
   if (!result.ok) toast(`Saved on this computer, not yet on Google Drive: ${result.error}${photos?.images.length ? ". The new photos weren't saved: add them again once this works." : ""}`, true);
   else if (result.photoError) toast(`The word is saved, but not all of its photos: ${result.photoError}`, true);
   return result;
@@ -39,6 +53,8 @@ async function save(ops: Op[], photos?: Extract<Request, { kind: "save" }>["phot
 
 let status: Status | undefined;
 const NEW_LIST = "__new__";
+/** A phone: typing opens a keyboard over half the screen, and that keyboard has no Shift+Enter. content.css asks the same question. */
+const onPhone = () => matchMedia("(pointer: coarse), (max-width: 480px)").matches;
 
 /** One form for everything on the card: list, Polish, hint, context, photos, tone and similar words. It opens over the page, so the page's layout can't squeeze it. Enter saves (Shift+Enter: new line), Escape closes. */
 function openForm(draft: WordDraft, picture: Picture | undefined, onSaved: () => void) {
@@ -75,7 +91,7 @@ function openForm(draft: WordDraft, picture: Picture | undefined, onSaved: () =>
       const chip = el("button", { type: "button", className: "parrot-chip", textContent: t });
       chip.addEventListener("click", () => {
         polish.value = polish.value.trim() ? `${polish.value.trim()}, ${t}` : t;
-        polish.focus();
+        if (!onPhone()) polish.focus();
       });
       chips.append(chip);
     }
@@ -140,7 +156,19 @@ function openForm(draft: WordDraft, picture: Picture | undefined, onSaved: () =>
     el("div", { className: "parrot-actions" }, saveBtn, cancel, el("small", { className: "parrot-keys", textContent: "Enter saves · Shift+Enter new line · Esc closes" })),
   );
 
+  // The phone's keyboard covers the page instead of shrinking it: keep the form, and its Save button, above it.
+  const seen = window.visualViewport;
+  const fit = () => {
+    const covered = seen ? innerHeight - seen.height * seen.scale : 0;
+    const keyboard = covered > 100;
+    form.style.bottom = keyboard ? `${covered}px` : "";
+    form.style.maxHeight = keyboard ? `${innerHeight - covered - 12}px` : "";
+    if (keyboard && form.contains(document.activeElement)) document.activeElement!.scrollIntoView({ block: "nearest" });
+  };
+  seen?.addEventListener("resize", fit);
+
   const close = () => {
+    seen?.removeEventListener("resize", fit);
     form.close(); // gives the focus back to the "+ Parrot" button
     form.remove();
   };
@@ -164,7 +192,13 @@ function openForm(draft: WordDraft, picture: Picture | undefined, onSaved: () =>
     if (JSON.stringify(similar.value()) !== JSON.stringify(before)) ops.push({ type: "setSimilar", at, wordId: draft.id, similar: similar.value() });
     for (const photoId of photos.removed()) ops.push({ type: "removePhoto", at, wordId: draft.id, photoId });
     if (pair) ops.push({ type: "removeScratch", at, id: pair.id });
-    const result = await save(ops, { wordId: draft.id, images });
+    const had = (saved?.photos.length ?? 0) - photos.removed().length;
+    const result = await save(ops, { wordId: draft.id, images }, had).catch((e) => {
+      toast(`Not finished: ${(e as Error).message}`, true);
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Try again";
+    });
+    if (!result) return;
     status = result.status;
     const list = status.lists.find((l) => l.id === status!.saved[draft.id]?.listId);
     if (result.ok && !result.photoError) toast(`Saved “${draft.headword}”${list ? ` to ${list.name} (${list.count}/200)` : ""}`);
@@ -179,14 +213,15 @@ function openForm(draft: WordDraft, picture: Picture | undefined, onSaved: () =>
   form.addEventListener("paste", (e) => photos.paste(e));
   form.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && (e.target as HTMLElement).tagName !== "BUTTON") {
+    const newLine = e.shiftKey || (onPhone() && e.target === context);
+    if (e.key === "Enter" && !newLine && !e.isComposing && (e.target as HTMLElement).tagName !== "BUTTON") {
       e.preventDefault();
       void submit();
     }
   });
   document.body.append(form);
   form.showModal();
-  (saved ? polish : select).focus();
+  (saved && !onPhone() ? polish : select).focus();
 }
 
 /* ---------- Pairing: a draft from a transcript follows you through Cambridge until you save it ---------- */
