@@ -4,7 +4,7 @@ import { isPlaced, toneText } from "../shared/tone.ts";
 import { createToneMap } from "../shared/tonemap.ts";
 import { mergeSimilar } from "../shared/similar.ts";
 import type { Op, ScratchItem, Tone, WordDraft } from "../shared/types.ts";
-import { el } from "./dom.ts";
+import { button, el } from "./dom.ts";
 import { photoField, similarField } from "./fields.ts";
 import { type Request, send, type SaveResult, type Status } from "./messages.ts";
 
@@ -400,20 +400,18 @@ const wordFromUrl = (url: string) => decodeURIComponent(new URL(url).pathname.sp
 /** A panel listing what went wrong, with a retry for the failed words. */
 function showReport(listName: string, done: number, guessed: string[], failed: { item: ListItem; reason: string }[], retry: (items: ListItem[]) => void) {
   document.querySelector(".parrot-report")?.remove();
-  const panel = document.createElement("div");
-  panel.className = "parrot-report";
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  panel.innerHTML = `
-    <b>Parrot: imported ${done} into “${esc(listName)}”</b>
-    ${guessed.length ? `<p>Meaning picked by best guess (check these in the app): ${guessed.map(esc).join(", ")}</p>` : ""}
-    ${failed.length ? `<p>Not imported:</p><ul>${failed.map((f) => `<li><a href="${esc(f.item.url)}" target="_blank">${esc(wordFromUrl(f.item.url))}</a> — ${esc(f.reason)}</li>`).join("")}</ul>
-      <button class="parrot-retry">Try the failed ones again</button>` : ""}
-    <button class="parrot-close">Close</button>`;
-  panel.querySelector(".parrot-close")!.addEventListener("click", () => panel.remove());
-  panel.querySelector(".parrot-retry")?.addEventListener("click", () => {
-    panel.remove();
-    retry(failed.map((f) => f.item));
-  });
+  const row = (f: { item: ListItem; reason: string }) => el("li", {}, el("a", { href: f.item.url, target: "_blank", rel: "noopener" }, wordFromUrl(f.item.url)), ` — ${f.reason}`);
+  const panel = el(
+    "div",
+    { className: "parrot-report" },
+    el("b", {}, `Parrot: imported ${done} into “${listName}”`),
+    ...(guessed.length ? [el("p", {}, `Meaning picked by best guess (check these in the app): ${guessed.join(", ")}`)] : []),
+    ...(failed.length ? [el("p", {}, "Not imported:"), el("ul", {}, ...failed.map(row)), button("parrot-retry", "Try the failed ones again", () => {
+      panel.remove();
+      retry(failed.map((f) => f.item));
+    })] : []),
+    button("parrot-close", "Close", () => panel.remove()),
+  );
   document.body.append(panel);
 }
 

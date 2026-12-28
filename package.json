@@ -8,6 +8,8 @@
     "build": "npm run typecheck && npm run build:app && npm run build:ext",
     "build:app": "vite build",
     "build:ext": "node scripts/build-extension.mjs",
+    "ext:pack": "node scripts/pack-extension.mjs",
+    "ext:release": "node scripts/release-extension.mjs",
     "build:widget": "node scripts/build-widget.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.mcp.json && tsc -p tsconfig.server.json",
     "check:cambridge": "node scripts/check-cambridge.mjs file:./src/shared/cambridge.ts",

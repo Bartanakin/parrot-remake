@@ -2,10 +2,15 @@
   "manifest_version": 3,
   "name": "Parrot – save words from Cambridge",
   "short_name": "Parrot",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Save Cambridge Dictionary meanings to your Parrot word lists on Google Drive.",
   "browser_specific_settings": {
-    "gecko": { "id": "parrot@parrot-vocab.local", "strict_min_version": "128.0" }
+    "gecko": {
+      "id": "parrot@parrot-vocab.local",
+      "strict_min_version": "140.0",
+      "update_url": "https://parrot.bartanakin.workers.dev/firefox/updates.json",
+      "data_collection_permissions": { "required": ["websiteContent"] }
+    }
   },
   "permissions": ["identity", "storage"],
   "host_permissions": ["https://dictionary.cambridge.org/*", "https://www.googleapis.com/*"],

@@ -8,8 +8,8 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// The server's own pages (Claude's sign-in) are never kept or answered from here.
-const SERVER = /^\/(mcp|authorize|oauth|google|\.well-known)(\/|$)/;
+// The server's own pages (Claude's sign-in) and the Firefox extension are never kept or answered from here.
+const SERVER = /^\/(mcp|authorize|oauth|google|firefox|\.well-known)(\/|$)/;
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);

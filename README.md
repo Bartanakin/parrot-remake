@@ -136,7 +136,11 @@ npm run build
 ### 3. Firefox extension
 
 - **Try it**: `about:debugging` → **This Firefox** → **Load Temporary Add-on…** → pick `dist/extension/manifest.json`. Firefox removes temporary add-ons when it restarts.
-- **Keep it**: sign it as an unlisted add-on on addons.mozilla.org (free; `npx web-ext sign --channel unlisted`), then install the signed `.xpi`.
+- **Give it to others**: Mozilla signs it, and Parrot's own address hosts it. Firefox then installs it with one click and updates it by itself, usually within a day.
+  1. Raise `version` in `src/extension/manifest.json` and commit.
+  2. `npm run ext:pack` checks it and makes two files in `dist/firefox`: the extension and its source.
+  3. Submit both on [addons.mozilla.org](https://addons.mozilla.org/developers/addon/submit/distribution), choosing **On your own**. Download the signed `.xpi` when Mozilla's email comes.
+  4. `npm run ext:release -- "path to the signed .xpi"`, commit, `npm run server:deploy`. Never change the `id` or `update_url` in the manifest: installed copies and the Google sign-in depend on them.
 - If Firefox asks, allow access to `dictionary.cambridge.org` and `www.googleapis.com`.
 
 ### 4. Web app on PC and Android

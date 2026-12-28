@@ -1,3 +1,6 @@
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
+
+/firefox/parrot.xpi
+  Content-Type: application/x-xpinstall
