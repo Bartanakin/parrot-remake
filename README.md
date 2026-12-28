@@ -163,7 +163,9 @@ Then add the **Parrot plugin**: three skills that tell Claude how to fill in wor
 
 1. Open [Customize → Plugins](https://claude.ai/customize/plugins) on the web or in the desktop app.
 2. **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`. This adds only the marketplace.
-3. Back on the **Plugins** page, under **From your marketplaces**, add **parrot**. It gets a green tick.
+3. Back on the **Plugins** page, under **From your marketplaces**, add **parrot**. It gets a green tick:
+
+   ![The parrot plugin under "From your marketplaces", with a green tick](plugin/skills/parrot-tour/images/plugin-added.png)
 4. Optional: under **Add** → **Manage marketplaces**, turn on **Sync automatically** for parrot-remake, so that new versions come by themselves.
 
 The plugin is then on your Claude account, so it also works in Claude Code when you are signed in with that account. Only if you use Claude Code without one, for example with an API key, install it on the computer: `/plugin marketplace add Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`. Claude Code uses a copy on the computer before the account's, so don't keep both.

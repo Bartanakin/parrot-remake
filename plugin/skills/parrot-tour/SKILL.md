@@ -172,6 +172,9 @@ Code in a terminal:
 2. **Add** → **Add marketplace** → **Add from a repository** → `Bartanakin/parrot-remake`. This adds only the marketplace, not the plugin.
 3. Back on the **Plugins** page, under **From your marketplaces**, add **parrot**. A green tick appears on it. Under **Your plugins** there
    should now be both **parrot** and the connector. The connector alone has no skills, so check this with them.
+   Give them this picture and ask if they see the same: <https://github.com/Bartanakin/parrot-remake/blob/master/plugin/skills/parrot-tour/images/plugin-added.png>
+   (`images/plugin-added.png` beside this file). Show it in the chat if you can, otherwise give the link. Colours and the "New" label may differ; the
+   name **parrot** and the green tick are what counts.
 4. Optional, so that new versions come by themselves: **Add** → **Manage marketplaces** → **⋯** beside **parrot-remake** → **Sync
    automatically**. If it isn't there, ask what they see. **Check for updates** fetches a new version by hand.
 5. Start a new chat or session, so that Claude sees the skills.
