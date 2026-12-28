@@ -26,16 +26,33 @@ writeFileSync(
   notes,
   `# Building Parrot ${version}
 
-Needs Node.js 24 or later with npm, on any system. From this folder:
+## What you need
 
-1. npm ci --ignore-scripts
-2. VITE_GOOGLE_CLIENT_ID=${id} npm run build:ext
+- Any 64-bit Windows, macOS or Linux, and an internet connection for step 1.
+- Node.js 24 or later, which includes npm 11 or later. Install it from https://nodejs.org/en/download and check with "node -v" and "npm -v".
+- Nothing else: esbuild, which does the build, is installed by step 1 in the version fixed in package-lock.json.
 
-The result in dist/extension is the submitted extension, file for file. esbuild (in package-lock.json) joins the TypeScript files of
-src/extension and src/shared; nothing is minified, and no code is loaded from the internet.
+## Steps, from the folder with this file
 
-The extension saves the dictionary meaning the user picks, with their own notes, to the hidden app folder of the user's own Google Drive.
-There is no server of ours in between.
+1. Install the build tools:
+   npm ci --ignore-scripts
+2. Build. The ID is public: it tells Google which app is asking.
+   macOS or Linux:
+   VITE_GOOGLE_CLIENT_ID=${id} npm run build:ext
+   Windows (PowerShell):
+   $env:VITE_GOOGLE_CLIENT_ID="${id}"; npm run build:ext
+
+The result in dist/extension is the submitted extension, file for file. The build script is scripts/build-extension.mjs. It joins the
+TypeScript files of src/extension and src/shared; nothing is minified, and no code is loaded from the internet.
+The other folders are the web app and its server, which are not part of the extension.
+
+## What it does with data
+
+The extension saves the dictionary meaning the user picks, with their own notes and photos, straight to the hidden app folder of the
+user's own Google Drive. The words never pass through a server of ours.
+Firefox for Android has no identity.launchWebAuthFlow, so there the Google sign-in opens in a tab and comes back to
+https://parrot.bartanakin.workers.dev/firefox/signed-in. The access token is after the "#" of that address, which browsers don't send to
+the server; the extension reads it from the tab's address and closes the tab.
 `,
 );
 execFileSync("git", ["archive", "--format=zip", `--add-file=${notes}`, "-o", `${out}/parrot-${version}-source.zip`, "HEAD"]);
