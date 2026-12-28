@@ -1,4 +1,4 @@
-# Checks every push to master. Cloudflare puts Parrot online from the same push (README, section 10).
+# Checks every push to master. Cloudflare puts Parrot online from the same push (docs/own-server.md).
 name: Test
 
 on:

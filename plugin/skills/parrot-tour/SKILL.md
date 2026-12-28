@@ -102,7 +102,7 @@ deleting a list deletes its words too, so don't try that one on the tour.
 ### 4A. Save a word from Cambridge (computer with Firefox)
 
 If the extension isn't installed, they need its folder `dist/extension` from the owner or from building the project
-(`README.md`, "Build" and "Firefox extension"). In Firefox: `about:debugging` → **This Firefox** → **Load Temporary Add-on…** →
+(<https://github.com/Bartanakin/parrot-remake/blob/master/docs/own-server.md>, steps 1 to 3). In Firefox: `about:debugging` → **This Firefox** → **Load Temporary Add-on…** →
 `manifest.json` in that folder. Firefox forgets it when it restarts, unless it is a signed copy.
 
 1. Click the Parrot icon in Firefox's toolbar (it may be behind the puzzle piece) and sign in with the **same** Google account.
@@ -188,7 +188,7 @@ Install on the computer **only** if they use Claude Code without a Claude accoun
 Bartanakin/parrot-remake`, then `/plugin install parrot@parrot-remake`. Optional, for updates: `/plugin` → **Marketplaces** →
 **parrot-remake** → turn auto-update on.
 
-Film recordings also need a copy of the project (`README.md`, section 9).
+Film recordings also need a copy of the project (`README.md`, "Words from films on a PC").
 
 What Claude can then do. Describe it, and try it only if they want to:
 

@@ -15,7 +15,7 @@ mkdirSync(out, { recursive: true });
 
 run("node scripts/build-extension.mjs");
 if (!readFileSync("dist/extension/background.js", "utf8").includes(".apps.googleusercontent.com"))
-  throw new Error("The extension was built without the Google client ID. Add it to .env (see README).");
+  throw new Error("The extension was built without the Google client ID. Add it to .env (see docs/own-server.md).");
 run("npx --yes web-ext@10 lint --self-hosted --source-dir dist/extension");
 run(`npx --yes web-ext@10 build --source-dir dist/extension --artifacts-dir ${out} --filename parrot-${version}.zip`);
 

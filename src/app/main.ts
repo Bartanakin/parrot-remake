@@ -599,7 +599,7 @@ function home(): string {
   const isNew = empty && (signedOut || !!getSyncState().at); // signed in: only once Drive has said that there is nothing
   return `${header(`<h1><span class="narrow">🦜 Parrot</span><span class="wide">${tr("Home")}</span></h1>`)}
   <main>
-    ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See README → Google Cloud setup.</p>` : ""}
+    ${!CLIENT_ID ? `<p class="error">No Google client ID configured yet. See docs/own-server.md → Google Cloud.</p>` : ""}
     ${isNew ? `<div class="panel welcome">
       <h2>${tr("Learn the English words you actually meet")}</h2>
       <p>${tr("Jot a word down, add its meaning, and practise with short quizzes. Your words stay in your own Google Drive.")}</p>

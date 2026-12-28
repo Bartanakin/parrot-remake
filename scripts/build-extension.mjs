@@ -31,4 +31,4 @@ const text = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 for (const f of ["manifest.json", "popup.html"]) writeFileSync(`${out}/${f}`, text(`src/extension/${f}`));
 writeFileSync(`${out}/content.css`, text("src/extension/content.css") + text("src/shared/tone.css"));
 writeFileSync(`${out}/icon.svg`, text("src/app/public/icon.svg"));
-console.log(`Extension built in ${out}${env.VITE_GOOGLE_CLIENT_ID ? "" : " (no Google client ID yet: see README)"}`);
+console.log(`Extension built in ${out}${env.VITE_GOOGLE_CLIENT_ID ? "" : " (no Google client ID yet: see docs/own-server.md)"}`);

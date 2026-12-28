@@ -68,7 +68,7 @@ export function requestToken(prompt: "" | "consent" = ""): Promise<string> {
 }
 
 async function askGoogle(prompt: "" | "consent"): Promise<string> {
-  if (!CLIENT_ID) throw new Error("No Google client ID configured (see README).");
+  if (!CLIENT_ID) throw new Error("No Google client ID configured (see docs/own-server.md).");
   await loadGis();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new SignInNeededError(tr("Google sign-in did not answer"))), TOKEN_TIMEOUT);
